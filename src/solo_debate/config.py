@@ -15,3 +15,4 @@ DATA_DIR = PACKAGE_DIR / "data"
 
 def runs_dir() -> Path:
     return Path(os.environ.get("RUNS_DIR", "runs"))
+SKILL_PATH = PACKAGE_DIR.parent.parent / "skills" / "debate-judge" / "SKILL.md"

@@ -141,7 +141,7 @@ class DebateSession(BaseModel):
     transcript: list[TranscriptEntry] = Field(default_factory=list)
     team_memos: dict[Team, list[TeamMemo]] = Field(default_factory=lambda: {"PRO": [], "CON": []})
     turn_started_at: datetime | None = None
-    judgment: dict | None = None  # typed Judgment arrives with T-03
+    judgment: dict | None = None  # Judgment.model_dump(mode="json"), set by T-03
 
 
 class NextTurn(BaseModel):
@@ -213,3 +213,45 @@ class TurnResult(BaseModel):
     timed_out: bool = False
     truncated: bool = False
     fallback_used: bool = False
+
+
+# --- judging (T-03) ----------------------------------------------------------------
+
+class JudgeRubric(BaseModel):
+    name: str
+    version: str
+    prompt_block: str
+    items: list[str]
+
+
+class RawJudgment(BaseModel):
+    payload: dict
+    raw_text_chars: int
+    rubric_version: str
+    is_fix_attempt: bool = False
+    latency_ms: int | None = None
+    attempts: int = 1
+
+
+class Penalty(BaseModel):
+    team: Team
+    item: str = "delivery"
+    amount: int = 1
+    reason: str = "USER_SAFETY_FLAG"
+
+
+class Judgment(BaseModel):
+    team_scores: dict[Team, dict[str, int]]
+    totals: dict[Team, int]
+    winner: Literal["PRO", "CON", "DRAW"]
+    tiebreak: Literal["rebuttal", "draw"] | None = None
+    penalties: list[Penalty] = Field(default_factory=list)
+    user_feedback: dict[str, str] | None = None
+    rationale: dict | None = None
+    summary: str
+    rubric_version: str
+    fixed: bool = False
+    schema_errors: list[str] = Field(default_factory=list)
+    debate_id: str | None = None
+    judged_at: datetime | None = None
+    llm_calls: int = 0
