@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Solo 3v3 AI team debate: MCP engine, multi-agent personas, judging Skill"
 requires-python = ">=3.11"
 dependencies = [
+    "google-genai>=3.9.0",
     "pydantic>=2.7",
 ]
 

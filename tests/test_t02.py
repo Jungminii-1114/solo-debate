@@ -1,0 +1,91 @@
+from datetime import timedelta
+
+import pytest
+
+from solo_debate.contracts import SetupRequest
+from solo_debate.llm import FakeAdapter, LLMError
+from solo_debate.store import load_topics
+from solo_debate.workflows import t02_turn_cycle as t02
+from solo_debate.workflows.t01_setup import setup_debate
+
+REPLY = "상대 주장에는 허점이 있습니다.\n---MEMO---\n비용 쟁점 집중"
+
+
+@pytest.fixture(autouse=True)
+def fallback_topic(monkeypatch):
+    topics = load_topics()
+    for t in topics:
+        t["fallback"] = {side: {s: f"{side} {s} 예비" for s in ("constructive", "rebuttal", "rerebuttal", "closing")}
+                         for side in ("PRO", "CON")}
+    monkeypatch.setattr(t02, "load_topics", lambda: topics)
+
+
+def new(store, now, **kw):
+    return setup_debate(SetupRequest(topic_id=1, seed=1, **kw), store=store, now=now).data.debate_id
+
+
+def test_full_auto_debate(store, now):
+    did = new(store, now, user_seat=None)
+    llm = FakeAdapter([REPLY] * 8)
+    streamed = []
+    for _ in range(9):
+        r = t02.run_agent_turn(did, llm=llm, store=store, now=now, on_token=streamed.append)
+        assert r.status == "success"
+    assert r.data.next_turn.kind == "judge_ready"
+    s = store.load(did)
+    assert s.cursor == 9 and s.version == 9 and len(s.transcript) == 9
+    assert s.transcript[0].source == "template" and len(llm.calls) == 8
+    assert "MEMO" not in "".join(streamed) and "비용 쟁점" not in "".join(streamed)
+
+
+def test_memo_isolation(store, now):
+    did = new(store, now, user_seat=None)
+    llm = FakeAdapter(["PRO 발언.\n---MEMO---\nPRO비밀", "CON 발언.\n---MEMO---\nCON비밀"] * 4)
+    for _ in range(9):
+        t02.run_agent_turn(did, llm=llm, store=store, now=now)
+    for c in llm.calls:
+        own, other = ("PRO", "CON") if "찬성" in c["system"] else ("CON", "PRO")
+        assert f"{other}비밀" not in c["user"]
+
+
+def test_user_flow_and_timeout_proxy(store, now):
+    did = new(store, now)  # user = PRO-1
+    llm = FakeAdapter([REPLY] * 3)
+    r = t02.run_agent_turn(did, llm=llm, store=store, now=now)
+    assert r.data.next_turn.kind == "user_turn"
+    assert t02.run_agent_turn(did, llm=llm, store=store, now=now).error_code == "NOT_AGENT_TURN"
+
+    r = t02.submit_user_turn(did, "PRO-1", "저는 찬성합니다.", llm=llm, store=store, now=now + timedelta(seconds=10))
+    assert r.status == "success" and r.data.entry.controller == "human"
+    t02.run_agent_turn(did, llm=llm, store=store, now=now)  # CON-1
+
+    # PRO-2 is AI, so walk to the user's closing slot (index 8) via AI turns
+    for _ in range(5):
+        t02.run_agent_turn(did, llm=FakeAdapter([REPLY]), store=store, now=now)
+    s = store.load(did)
+    assert s.cursor == 8 and s.turn_started_at == now
+    late = now + timedelta(seconds=200)
+    r = t02.submit_user_turn(did, "PRO-1", "늦은 발언", llm=FakeAdapter([REPLY]), store=store, now=late)
+    assert r.outcome == "timed_out" and r.data.entry.timed_out and r.data.entry.proxy_by == "PRO-2"
+    assert r.data.entry.seat == "PRO-1" and r.data.next_turn.kind == "judge_ready"
+
+
+def test_llm_failure_uses_fallback(store, now):
+    did = new(store, now, user_seat=None)
+    t02.run_agent_turn(did, llm=None, store=store, now=now)
+    r = t02.run_agent_turn(did, llm=FakeAdapter([LLMError("LLM_RATE_LIMITED")]), store=store, now=now)
+    assert r.status == "partial" and r.data.fallback_used and r.data.entry.source == "fallback"
+
+
+def test_stale_turn(store, now):
+    did = new(store, now, user_seat=None)
+    t02.run_agent_turn(did, llm=None, store=store, now=now)
+    s = store.load(did)
+    from solo_debate.nodes.n06_enforce_speech_rules import enforce_speech_rules
+    from solo_debate.nodes.n08_commit_turn import commit_turn
+    from solo_debate.contracts import SpeechDraft
+    chk = enforce_speech_rules(SpeechDraft(seat="PRO-1", stage="constructive", speaker_seat="PRO-1", speech="a.",
+                                           raw_char_count=2, source="llm"), []).data
+    assert commit_turn(s, chk, expected_index=1, now=now, store=store).status == "success"
+    assert commit_turn(s, chk, expected_index=1, now=now, store=store).error_code == "STALE_STATE"
+    assert commit_turn(s, chk, expected_index=5, now=now, store=store).error_code == "STALE_TURN"

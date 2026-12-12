@@ -158,3 +158,58 @@ class SetupResult(BaseModel):
     roster: Roster
     order: list[TurnSlot]
     next_turn: NextTurn
+
+
+# --- turn cycle (T-02) -------------------------------------------------------------
+
+class TurnContext(BaseModel):
+    speaker_seat: str
+    slot: TurnSlot
+    is_opening: bool = False
+    opening_text: str | None = None
+    system: str | None = None
+    user: str | None = None
+    prompt_chars: int = 0
+
+
+class SpeechDraft(BaseModel):
+    seat: str
+    stage: Stage
+    speaker_seat: str
+    speech: str
+    team_memo: str = ""
+    raw_char_count: int
+    source: Literal["llm", "fallback"]
+    latency_ms: int | None = None
+    attempts: int = 0
+
+
+class CheckedSpeech(BaseModel):
+    seat: str
+    stage: Stage
+    speaker_seat: str
+    text: str
+    raw_char_count: int
+    final_char_count: int
+    violations: list[str] = Field(default_factory=list)
+    safety_flags: int = 0
+    team_memo: str = ""
+    source: Literal["llm", "fallback", "human", "template"]
+    latency_ms: int | None = None
+
+
+class CommitReceipt(BaseModel):
+    debate_id: str
+    index: int
+    seat: str
+    new_cursor: int
+    new_version: int
+    entry: TranscriptEntry
+
+
+class TurnResult(BaseModel):
+    entry: TranscriptEntry
+    next_turn: NextTurn
+    timed_out: bool = False
+    truncated: bool = False
+    fallback_used: bool = False
