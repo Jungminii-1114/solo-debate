@@ -1,0 +1,44 @@
+{
+  "topics": [
+    {
+      "topic_id": 1,
+      "title": "현금 없는 사회(Cashless Society) 가속화",
+      "motion": "현금 없는 매장 확대 등 '현금 없는 사회'로의 전환을 가속화하는 것은 바람직한가?",
+      "playable": true,
+      "evidence": {"PRO": [], "CON": []},
+      "fallback": {"PRO": {}, "CON": {}}
+    },
+    {
+      "topic_id": 2,
+      "title": "은행·공공기관 오프라인 점포 축소 및 무인화",
+      "motion": "은행과 공공기관의 오프라인 점포를 줄이고 무인화를 확대하는 것은 바람직한가?",
+      "playable": false,
+      "evidence": {"PRO": [], "CON": []},
+      "fallback": {"PRO": {}, "CON": {}}
+    },
+    {
+      "topic_id": 3,
+      "title": "생성형 AI 학습 저작물 공정이용(면책) 인정",
+      "motion": "생성형 AI가 저작물을 학습하는 것을 공정이용으로 인정해 면책해야 하는가?",
+      "playable": false,
+      "evidence": {"PRO": [], "CON": []},
+      "fallback": {"PRO": {}, "CON": {}}
+    },
+    {
+      "topic_id": 4,
+      "title": "금융·공공 AI 도입 '선허용 후규제' 전환",
+      "motion": "금융·공공 분야의 AI 도입을 '선허용 후규제' 방식으로 전환해야 하는가?",
+      "playable": false,
+      "evidence": {"PRO": [], "CON": []},
+      "fallback": {"PRO": {}, "CON": {}}
+    },
+    {
+      "topic_id": 5,
+      "title": "글로벌 빅테크(구글·넷플릭스) 대상 '망 사용료' 부과 의무화",
+      "motion": "국내 인터넷 트래픽을 대량 유발하는 글로벌 콘텐츠 사업자(CP)에 대해 '망 사용료' 지급을 법적으로 의무화해야 하는가?",
+      "playable": true,
+      "evidence": {"PRO": [], "CON": []},
+      "fallback": {"PRO": {}, "CON": {}}
+    }
+  ]
+}

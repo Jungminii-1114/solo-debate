@@ -1,0 +1,34 @@
+from solo_debate.contracts import SetupRequest
+from solo_debate.nodes.n01_validate_setup import validate_setup
+from solo_debate.store import load_topics
+
+TOPICS = load_topics()
+
+
+def test_defaults_interactive():
+    r = validate_setup(SetupRequest(topic_id=1), TOPICS)
+    assert r.status == "success"
+    assert r.data.user_seat_id == "PRO-1" and r.data.mode == "interactive" and r.data.team_size == 3
+
+
+def test_auto_mode():
+    r = validate_setup(SetupRequest(topic_id=1, user_seat=None), TOPICS)
+    assert r.data.mode == "auto" and r.data.user_seat_id is None
+
+
+def test_not_playable_and_missing_topic():
+    assert validate_setup(SetupRequest(topic_id=3), TOPICS).error_code == "TOPIC_NOT_PLAYABLE"
+    assert validate_setup(SetupRequest(topic_id=99), TOPICS).error_code == "TOPIC_NOT_FOUND"
+
+
+def test_seat_range():
+    assert validate_setup(SetupRequest(topic_id=5, team_size=4, user_seat=4), TOPICS).status == "success"
+    assert validate_setup(SetupRequest(topic_id=5, team_size=3, user_seat=4), TOPICS).error_code == "INVALID_SEAT"
+    assert validate_setup(SetupRequest(topic_id=5, user_seat=0), TOPICS).error_code == "INVALID_SEAT"
+
+
+def test_side_and_size():
+    r = validate_setup(SetupRequest(topic_id=1, user_side="pro"), TOPICS)
+    assert r.status == "error" and r.data is None and r.error_code == "INVALID_SIDE"
+    r = validate_setup(SetupRequest(topic_id=1, team_size=5, user_side="X"), TOPICS)
+    assert r.error_code == "INVALID_TEAM_SIZE" and r.diagnostics["check_team"].count == 2

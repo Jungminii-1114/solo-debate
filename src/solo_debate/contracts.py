@@ -1,0 +1,160 @@
+"""Shared contracts: NodeResult[T] and the data types passed between nodes.
+
+See docs/small-nodes/common-result-contract.md and docs/naming-conventions.md.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Generic, Literal, TypeVar
+
+from pydantic import BaseModel, Field
+
+T = TypeVar("T")
+
+Team = Literal["PRO", "CON"]
+Stage = Literal["opening", "constructive", "rebuttal", "rerebuttal", "closing", "judgment"]
+Trait = Literal["logic", "case", "value", "attack"]
+Mode = Literal["interactive", "auto"]
+
+
+# --- common return contract -------------------------------------------------
+
+class StepDiagnostic(BaseModel):
+    status: Literal["success", "failed", "skipped"]
+    error_code: str | None = None
+    reason: str | None = None
+    retryable: bool | None = None
+    count: int | None = None
+    latency_ms: int | None = None
+
+
+class NodeResult(BaseModel, Generic[T]):
+    status: Literal["success", "partial", "error"]
+    data: T | None = None
+    diagnostics: dict[str, StepDiagnostic] = Field(default_factory=dict)
+    outcome: str | None = None
+
+    @classmethod
+    def fail(cls, step: str, error_code: str, *, reason: str | None = None,
+             count: int | None = None, retryable: bool = False,
+             diagnostics: dict[str, StepDiagnostic] | None = None) -> "NodeResult[T]":
+        diags = dict(diagnostics or {})
+        diags[step] = StepDiagnostic(status="failed", error_code=error_code, reason=reason,
+                                     retryable=retryable, count=count)
+        return cls(status="error", data=None, diagnostics=diags)
+
+    @property
+    def error_code(self) -> str | None:
+        """First failed step's error code, for callers that only need one code."""
+        for d in self.diagnostics.values():
+            if d.status == "failed" and d.error_code:
+                return d.error_code
+        return None
+
+
+# --- setup (T-01) --------------------------------------------------------------
+
+class SetupRequest(BaseModel):
+    # Loose types on purpose: N-01 owns validation and its error codes.
+    topic_id: int
+    team_size: int = 3
+    user_side: str = "PRO"
+    user_seat: int | None = 1
+    seed: int | None = None
+
+
+class ValidatedSetup(BaseModel):
+    topic_id: int
+    topic_title: str
+    motion: str
+    team_size: Literal[3, 4]
+    user_side: Team
+    user_seat: int | None
+    user_seat_id: str | None
+    mode: Mode
+    seed: int | None
+
+
+class SeatAssignment(BaseModel):
+    seat: str
+    team: Team | None
+    controller: Literal["human", "ai"]
+    name: str
+    trait: Trait | None
+    trait_label: str | None
+
+
+class Roster(BaseModel):
+    seed: int
+    seats: list[SeatAssignment]
+
+    def get(self, seat: str) -> SeatAssignment | None:
+        return next((s for s in self.seats if s.seat == seat), None)
+
+
+# --- turns -----------------------------------------------------------------------
+
+class TurnSlot(BaseModel):
+    index: int
+    seat: str
+    stage: Stage
+
+
+class TranscriptEntry(BaseModel):
+    index: int
+    seat: str
+    stage: Stage
+    speaker_seat: str
+    controller: Literal["human", "ai", "moderator"]
+    text: str
+    proxy_by: str | None = None
+    timed_out: bool = False
+    raw_char_count: int
+    final_char_count: int
+    violations: list[str] = Field(default_factory=list)
+    safety_flags: int = 0
+    source: Literal["llm", "fallback", "human", "template"]
+    latency_ms: int | None = None
+    committed_at: datetime
+
+
+class TeamMemo(BaseModel):
+    index: int
+    seat: str
+    memo: str
+
+
+class DebateSession(BaseModel):
+    debate_id: str
+    version: int = 0
+    created_at: datetime
+    topic_id: int
+    motion: str
+    team_size: Literal[3, 4]
+    user_side: Team
+    user_seat_id: str | None
+    mode: Mode
+    roster: Roster
+    order: list[TurnSlot]
+    cursor: int = 0
+    transcript: list[TranscriptEntry] = Field(default_factory=list)
+    team_memos: dict[Team, list[TeamMemo]] = Field(default_factory=lambda: {"PRO": [], "CON": []})
+    turn_started_at: datetime | None = None
+    judgment: dict | None = None  # typed Judgment arrives with T-03
+
+
+class NextTurn(BaseModel):
+    kind: Literal["agent_turn", "user_turn", "judge_ready", "finished"]
+    slot: TurnSlot | None
+    is_opening: bool = False
+    deadline_at: datetime | None = None
+    seconds_left: int | None = None
+    remaining_slots: int
+
+
+class SetupResult(BaseModel):
+    debate_id: str
+    roster: Roster
+    order: list[TurnSlot]
+    next_turn: NextTurn

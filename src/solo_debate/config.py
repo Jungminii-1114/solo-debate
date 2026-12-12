@@ -1,0 +1,17 @@
+"""H-03: settings. LLM keys are added with H-01 (T-02)."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+SPEECH_MAX_CHARS = 500
+USER_TURN_SECONDS = 120
+USER_TURN_GRACE_SECONDS = 5
+
+PACKAGE_DIR = Path(__file__).resolve().parent
+DATA_DIR = PACKAGE_DIR / "data"
+
+
+def runs_dir() -> Path:
+    return Path(os.environ.get("RUNS_DIR", "runs"))
