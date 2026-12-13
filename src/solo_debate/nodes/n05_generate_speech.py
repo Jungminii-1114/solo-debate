@@ -48,6 +48,11 @@ def hide_memo(on_token: Callable[[str], None]) -> tuple[Callable[[str], None], C
 
 def load_fallback(topic: dict, team: str, stage: str) -> str | None:
     text = topic.get("fallback", {}).get(team, {}).get(stage)
+    if not text and topic.get("brief"):
+        cards = topic.get("evidence", {}).get(team, [])
+        if cards:
+            card_index = 1 if stage in ("rebuttal", "closing") and len(cards) > 1 else 0
+            text = cards[card_index]["body"]
     return f"(예비 발언) {text}" if text else None
 
 

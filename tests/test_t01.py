@@ -24,7 +24,7 @@ def test_4v4_and_auto(store, now):
 
 
 def test_rejects_unplayable_without_writing(store, now):
-    r = setup_debate(SetupRequest(topic_id=2), store=store, now=now)
+    r = setup_debate(SetupRequest(topic_id=3), store=store, now=now)
     assert r.status == "error" and r.error_code == "TOPIC_NOT_PLAYABLE"
     assert not store.root.exists() or not any(store.root.iterdir())
 
