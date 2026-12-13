@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from solo_debate.contracts import SetupRequest
-from solo_debate.history import history_rows, summary, unfinished
+from solo_debate.history import history_rows, recent_count, summary, unfinished
 from solo_debate.workflows.t01_setup import setup_debate
 
 
@@ -28,3 +28,9 @@ def test_rows_from_my_seat_and_summary(store, now):
     assert summary(rows) == {"games": 3, "wins": 1, "win_rate": 1 / 3, "avg_total": (18 + 15 + 16) / 3}
     assert len(unfinished(sessions)) == 1
     assert summary([]) == {"games": 0, "wins": 0, "win_rate": None, "avg_total": None}
+
+
+def test_recent_count_is_a_rolling_window(store, now):
+    for minutes in (-24 * 60 - 1, -24 * 60 + 1, 0):
+        setup_debate(SetupRequest(topic_id=1, seed=1, owner="me@x.com"), store=store, now=now + timedelta(minutes=minutes))
+    assert recent_count(store.list_owned("me@x.com"), now) == 2

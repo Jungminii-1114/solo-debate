@@ -13,6 +13,7 @@ INTERJECT_LIMIT = 2  # per debate
 # Per-debate ranges the player may choose (N-01 validates).
 USER_TURN_SECONDS_RANGE = (30, 600)
 INTERJECT_LIMIT_RANGE = (0, 3)
+DAILY_DEBATE_LIMIT = 5  # debates per signed-in player per rolling 24 h; each costs ~9 Gemini calls on the owner's key
 GENERATED_TOPIC_ID = 0  # resolved from its owning session, outside the preset catalog
 
 PACKAGE_DIR = Path(__file__).resolve().parent

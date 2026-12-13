@@ -100,6 +100,7 @@ uv run --env-file .env streamlit run app.py
 
 - `DATABASE_URL`: Supabase 등 Postgres 연결 주소. 넣으면 토론 기록이 DB에 저장되고(표는 처음 실행 때 자동 생성), 빼면 서버의 `runs/` 파일에 저장되어 앱이 다시 시작될 때 사라집니다.
 - `[auth]`: Google OAuth 클라이언트 정보. 넣으면 Google 로그인이 켜지고 기록이 계정별로 모입니다. 빼면 로그인 없이 한 사람용(로컬) 기록으로 동작합니다. Google Cloud 콘솔에서 승인된 리디렉션 URI로 `https://<앱 주소>/oauth2callback`을 등록해야 합니다.
+- **사용량 제한:** 로그인을 켜면 계정마다 최근 24시간에 토론 5판까지만 새로 만들 수 있고, 로그인하지 않은 사람은 토론을 시작할 수 없습니다. 한도는 Secrets의 `DAILY_DEBATE_LIMIT`로 바꿉니다(`0`이면 시작 불가).
 
 ## Claude Desktop에서 토론하기 (MCP)
 

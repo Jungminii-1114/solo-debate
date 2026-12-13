@@ -176,3 +176,21 @@ def test_owner_is_saved_on_new_debate(store):
     at.run()
     next(b for b in at.button if b.label == "토론 시작").click().run()
     assert store.load(at.session_state["debate_id"]).owner == "me@x.com"
+
+
+def test_daily_debate_limit(store, monkeypatch):
+    monkeypatch.setenv("DAILY_DEBATE_LIMIT", "2")
+    real_now = datetime.now(timezone.utc)
+    for ago in (timedelta(hours=25), timedelta(hours=1)):  # the 25 h old one is outside the window
+        setup_debate(SetupRequest(topic_id=1, seed=1, owner="me@x.com"), store=store, now=real_now - ago)
+    at = app(store, [])
+    at.session_state["owner"] = "me@x.com"
+    at.run()
+    assert any("최근 24시간 1/2판" in c.value for c in at.caption)
+    assert any(b.label == "토론 시작" for b in at.button)
+
+    setup_debate(SetupRequest(topic_id=1, seed=1, owner="me@x.com"), store=store, now=real_now)
+    at.run()
+    assert "2판을 모두 썼어요" in at.warning[0].value
+    assert not any(b.label == "토론 시작" for b in at.button)
+    assert any(b.label == "내 기록 보기" for b in at.button)  # history stays reachable

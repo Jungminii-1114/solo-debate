@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import math
+import os
 import time
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
@@ -14,14 +15,14 @@ from zoneinfo import ZoneInfo
 import streamlit as st
 
 import ui
-from solo_debate.config import (GENERATED_TOPIC_ID, INTERJECT_LIMIT_RANGE, INTERJECT_MAX_CHARS, USER_TURN_GRACE_SECONDS,
+from solo_debate.config import (DAILY_DEBATE_LIMIT, GENERATED_TOPIC_ID, INTERJECT_LIMIT_RANGE, INTERJECT_MAX_CHARS, USER_TURN_GRACE_SECONDS,
                                 USER_TURN_SECONDS_RANGE)
 from solo_debate.contracts import TEAM_MEMO_LABELS, DebateSession, SetupRequest
 from solo_debate.llm import GeminiAdapter, LLMError
 from solo_debate.nodes.n03_resolve_next_turn import resolve_next_turn
 from solo_debate.nodes.n07_accept_user_speech import interjection_open, interjections_left
 from solo_debate.order import STAGE_LABELS
-from solo_debate.history import history_rows, summary, unfinished
+from solo_debate.history import history_rows, recent_count, summary, unfinished
 from solo_debate.store import DebateStore, load_topics, make_store
 from solo_debate.topic_generator import generate_topic
 from solo_debate.workflows.t01_setup import setup_debate
@@ -64,6 +65,13 @@ def owner() -> str | None:
     # Without login, only a local run gets one shared history; a public deployment would mix strangers' records.
     host = urlparse(st.context.url or "").hostname
     return "local" if host in ("localhost", "127.0.0.1", None) else None
+
+
+def debate_limit() -> int | None:
+    """Per-player cap on new debates. On by default only with login, i.e. the public deployment."""
+    if os.environ.get("DAILY_DEBATE_LIMIT"):
+        return int(os.environ["DAILY_DEBATE_LIMIT"])
+    return DAILY_DEBATE_LIMIT if auth_enabled() else None
 
 
 def account_bar() -> None:
@@ -152,6 +160,18 @@ def landing() -> None:
     playable = [t for t in topics if t["playable"]]
     ui.hero([t["title"] for t in topics if not t["playable"]])
     account_bar()
+    me = owner()
+    if auth_enabled() and not me:
+        st.info("로그인한 뒤 토론을 시작할 수 있어요.")
+        return
+    limit = debate_limit()
+    if limit is not None and me:
+        # shortcut: counts by loading the player's debates; add a COUNT query if one player has hundreds.
+        used = recent_count(store().list_owned(me), now())
+        if used >= limit:
+            st.warning(f"최근 24시간 동안 만들 수 있는 토론 {limit}판을 모두 썼어요. 시간이 지나면 다시 시작할 수 있습니다.")
+            return
+        st.caption(f"최근 24시간 {used}/{limit}판 사용")
     mode = st.radio("주제 방식", ("직접 선택", "Gemini 랜덤"), horizontal=True)
     topic = (
         st.radio("주제", playable, format_func=lambda t: t["motion"])

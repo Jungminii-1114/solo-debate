@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
+
 from .contracts import DebateSession
 
 ITEMS = ("logic", "evidence", "rebuttal", "delivery")
@@ -34,6 +36,11 @@ def summary(rows: list[dict]) -> dict:
         "win_rate": (sum(r["result"] == "승" for r in rows) / n) if n else None,
         "avg_total": (sum(r["my_total"] for r in rows) / n) if n else None,
     }
+
+
+def recent_count(sessions: list[DebateSession], now: datetime, hours: int = 24) -> int:
+    """Debates created in the last `hours` (rolling window, so no timezone edge at midnight)."""
+    return sum(s.created_at > now - timedelta(hours=hours) for s in sessions)
 
 
 def unfinished(sessions: list[DebateSession]) -> list[DebateSession]:
