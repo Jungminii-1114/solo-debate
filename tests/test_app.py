@@ -59,3 +59,26 @@ def test_interjection_form(store, now):
     cut_in = [e for e in entries if e.stage == "interjection"]
     assert len(cut_in) == 1 and cut_in[0].seat == "PRO-2"
     assert entries.index(cut_in[0]) == 5  # right after CON-2, before PRO-3
+
+
+def test_team_memo_panel_shows_own_team_and_saves_user_note(store, now):
+    did = setup_debate(SetupRequest(topic_id=1, user_seat=2, seed=1), store=store, now=now).data.debate_id
+    pre = FakeAdapter(["아군 발언.\n---MEMO---\n[팀원 요청] 우리 팀 요청", "상대 발언.\n---MEMO---\n상대 비밀"])
+    for _ in range(3):  # MOD, PRO-1, CON-1 -> user PRO-2
+        t02.run_agent_turn(did, llm=pre, store=store, now=now)
+    at = app(store, [])
+    at.session_state["debate_id"] = did
+    at.session_state["team_memo_launcher"] = True
+    at.run()
+    rendered = " ".join(m.value for m in at.markdown)
+    assert "우리 팀 요청" in rendered and "상대 비밀" not in rendered
+
+    form = f"team_memo_{did}"
+    at.selectbox(key=f"{form}_kind").select("opponent_summary")
+    at.text_area(key=f"{form}_text").input("상대는 장애 시 현금이 필요하다고 주장했다.")
+    at.button(key=f"FormSubmitter:{form}-메모 남기기").click().run()
+    assert not at.exception and not at.error
+    saved = store.load(did).team_memos["PRO"][-1]
+    assert saved.seat == "PRO-2" and saved.kind == "opponent_summary"
+    assert saved.memo in " ".join(m.value for m in at.markdown)
+    assert at.text_area(key=f"{form}_text").value == ""

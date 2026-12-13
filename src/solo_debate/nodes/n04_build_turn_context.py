@@ -6,7 +6,7 @@ Visibility rule: public transcript for everyone; team memos and evidence only fo
 from __future__ import annotations
 
 from ..config import PACKAGE_DIR, SPEECH_MAX_CHARS
-from ..contracts import DebateSession, NodeResult, StepDiagnostic, TurnContext, TurnSlot
+from ..contracts import TEAM_MEMO_LABELS, DebateSession, NodeResult, StepDiagnostic, TurnContext, TurnSlot
 from ..order import STAGE_LABELS
 
 TEAM_LABELS = {"PRO": "찬성", "CON": "반대"}
@@ -28,7 +28,9 @@ def visible_transcript(session: DebateSession) -> str:
 
 
 def team_memos(session: DebateSession, team: str) -> str:
-    return "\n".join(f"- {m.memo}" for m in session.team_memos.get(team, [])) or "(없음)"
+    return "\n".join(
+        f"- {m.seat} [{TEAM_MEMO_LABELS[m.kind]}] {m.memo}" for m in session.team_memos.get(team, [])
+    ) or "(없음)"
 
 
 def render_opening(session: DebateSession) -> str:
@@ -75,7 +77,8 @@ def build_turn_context(session: DebateSession, slot: TurnSlot, topic: dict, pers
 
     system = system_t.strip().format(
         team_size=session.team_size, team_label=TEAM_LABELS[team], seat_no=speaker.split("-")[1], name=seat.name,
-        trait_label=trait["label"], trait_style=trait["style"], motion=session.motion, max_chars=SPEECH_MAX_CHARS)
+        trait_label=trait["label"], trait_style=trait["style"], motion=session.motion, max_chars=SPEECH_MAX_CHARS,
+        memo_types=", ".join(f"[{label}]" for label in TEAM_MEMO_LABELS.values()))
     user = turn_t.strip().format(
         stage_label=STAGE_LABELS[slot.stage], stage_instruction=STAGE_INSTRUCTIONS[slot.stage],
         transcript=visible_transcript(session), memos=team_memos(session, team), evidence=evidence,

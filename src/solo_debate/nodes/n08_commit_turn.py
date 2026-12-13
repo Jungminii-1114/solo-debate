@@ -29,8 +29,10 @@ def commit_turn(session: DebateSession, speech: CheckedSpeech, *, expected_index
 
     new = session.model_copy(deep=True)  # work on a copy so a failed save leaves the caller's session intact
     new.transcript.append(entry)
-    if speech.team_memo and entry.seat[:3] in new.team_memos:
-        new.team_memos[entry.seat[:3]].append(TeamMemo(index=entry.index, seat=speech.speaker_seat, memo=speech.team_memo))
+    if speech.team_memo and entry.seat[:3] in ("PRO", "CON"):
+        memo = TeamMemo.from_agent(index=entry.index, seat=speech.speaker_seat, text=speech.team_memo)
+        if memo is not None:
+            new.team_memos.setdefault(entry.seat[:3], []).append(memo)
     new.cursor += 1
     new.version += 1
     nxt = new.order[new.cursor] if new.cursor < len(new.order) else None

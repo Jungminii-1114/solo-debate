@@ -48,6 +48,35 @@ def test_memo_isolation(store, now):
         assert f"{other}비밀" not in c["user"]
 
 
+def test_user_memo_reaches_only_teammates_without_advancing_turn(store, now):
+    did = new(store, now)
+    text = "다음 발언에서 대체 결제를 짚어 주세요."
+    llm = FakeAdapter([
+        "반대 입론.\n---MEMO---\n[전략] 반대 쪽 메모",
+        "찬성 반론.\n---MEMO---\n[상대 발언 요약] 장애 때 결제가 어렵다.",
+        REPLY,
+    ])
+    t02.run_agent_turn(did, llm=llm, store=store, now=now)
+    before = store.load(did)
+    assert t02.submit_team_memo(did, "  ", "request", store=store).error_code == "EMPTY_MEMO"
+    result = t02.submit_team_memo(did, text, "request", store=store)
+    assert result.status == "success"
+    current = store.load(did)
+    assert current.team_memos["PRO"] == [result.data] and not current.team_memos["CON"]
+    assert current.transcript == before.transcript and current.turn_started_at == before.turn_started_at
+    assert current.cursor == before.cursor and current.version == before.version + 1
+    t02.submit_user_turn(did, "PRO-1", "제 입론입니다.", llm=llm, store=store, now=now)
+    for _ in range(3):
+        assert t02.run_agent_turn(did, llm=llm, store=store, now=now).status == "success"
+    assert text not in llm.calls[0]["user"] and text not in llm.calls[2]["user"]
+    assert f"PRO-1 [팀원 요청] {text}" in llm.calls[1]["user"]
+    assert "반대 쪽 메모" not in llm.calls[1]["user"]
+    current = store.load(did)
+    assert current.team_memos["PRO"][-1].kind == "opponent_summary"
+    assert current.team_memos["PRO"][-1].memo == "장애 때 결제가 어렵다."
+    assert text not in " ".join(e.text for e in current.transcript)
+
+
 def test_user_flow_and_timeout_proxy(store, now):
     did = new(store, now)  # user = PRO-1
     llm = FakeAdapter([REPLY] * 3)

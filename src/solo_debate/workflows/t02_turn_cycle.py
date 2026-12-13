@@ -6,7 +6,8 @@ from datetime import datetime
 from typing import Callable
 
 from ..config import DATA_DIR
-from ..contracts import CheckedSpeech, DebateSession, NodeResult, StepDiagnostic, TranscriptEntry, TurnResult
+from ..contracts import (TEAM_MEMO_LABELS, CheckedSpeech, DebateSession, NodeResult, StepDiagnostic,
+                         TeamMemo, TeamMemoKind, TranscriptEntry, TurnResult)
 from ..nodes.n03_resolve_next_turn import resolve_next_turn
 from ..nodes.n04_build_turn_context import build_turn_context
 from ..nodes.n05_generate_speech import generate_speech, load_fallback
@@ -144,3 +145,32 @@ def submit_interjection(debate_id: str, text: str, *, store: DebateStore, now: d
         return NodeResult.fail("persist", e.code, retryable=e.code == "STORE_WRITE_FAILED")
     store.append_event(debate_id, "interjection", index=acc.data.index, seat=acc.data.seat)
     return NodeResult(status="success", diagnostics=acc.diagnostics, data=acc.data)
+
+
+def submit_team_memo(debate_id: str, text: str, kind: TeamMemoKind, *, store: DebateStore) -> NodeResult[TeamMemo]:
+    """Append a memo to the participant's team without consuming a turn."""
+    text = text.strip()
+    if not text:
+        return NodeResult.fail("check_memo", "EMPTY_MEMO")
+    if kind not in TEAM_MEMO_LABELS:
+        return NodeResult.fail("check_memo", "INVALID_MEMO_KIND")
+
+    for _ in range(2):
+        session = store.load(debate_id)
+        if session is None:
+            return NodeResult.fail("load", "DEBATE_NOT_FOUND")
+        author = session.roster.get(session.user_seat_id) if session.user_seat_id else None
+        if author is None or author.controller != "human" or author.team is None:
+            return NodeResult.fail("check_author", "NO_USER_SEAT")
+        memo = TeamMemo(index=session.cursor, seat=author.seat, memo=text, kind=kind)
+        session.team_memos.setdefault(author.team, []).append(memo)
+        version = session.version
+        session.version += 1
+        try:
+            store.save(session, expected_version=version)
+        except StoreError as e:
+            if e.code == "STALE_STATE":
+                continue
+            return NodeResult.fail("persist", e.code, retryable=e.code == "STORE_WRITE_FAILED")
+        return NodeResult(status="success", data=memo)
+    return NodeResult.fail("persist", "STALE_STATE", retryable=True)

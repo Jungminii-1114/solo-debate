@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -28,6 +29,22 @@ class DebateStore:
     def _events(self, debate_id: str) -> Path:
         return self.root / f"{debate_id}.events.jsonl"
 
+    @contextmanager
+    def _lock_snapshot(self, path: Path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        # Keep a stable lock file since the snapshot itself is replaced on each save.
+        with path.with_suffix(".lock").open("a+b") as lock:
+            if os.name == "nt":
+                import msvcrt
+
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+            yield
+
     def _write_atomic(self, path: Path, text: str) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-", suffix=".json")
@@ -41,10 +58,11 @@ class DebateStore:
 
     def create(self, session: DebateSession) -> None:
         path = self._snapshot(session.debate_id)
-        if path.exists():
-            raise StoreError("DEBATE_EXISTS")
         try:
-            self._write_atomic(path, session.model_dump_json(indent=2))
+            with self._lock_snapshot(path):
+                if path.exists():
+                    raise StoreError("DEBATE_EXISTS")
+                self._write_atomic(path, session.model_dump_json(indent=2))
         except OSError as e:
             raise StoreError("STORE_WRITE_FAILED") from e
 
@@ -56,13 +74,15 @@ class DebateStore:
 
     def save(self, session: DebateSession, *, expected_version: int) -> None:
         """Write a session whose version was bumped from expected_version."""
-        current = self.load(session.debate_id)
-        if current is None:
-            raise StoreError("DEBATE_NOT_FOUND")
-        if current.version != expected_version:
-            raise StoreError("STALE_STATE")
+        path = self._snapshot(session.debate_id)
         try:
-            self._write_atomic(self._snapshot(session.debate_id), session.model_dump_json(indent=2))
+            with self._lock_snapshot(path):
+                current = self.load(session.debate_id)
+                if current is None:
+                    raise StoreError("DEBATE_NOT_FOUND")
+                if current.version != expected_version:
+                    raise StoreError("STALE_STATE")
+                self._write_atomic(path, session.model_dump_json(indent=2))
         except OSError as e:
             raise StoreError("STORE_WRITE_FAILED") from e
 

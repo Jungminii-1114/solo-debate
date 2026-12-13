@@ -1,4 +1,4 @@
-"""Streamlit surface (docs/architecture.md 3.2-3.3). State lives in the H-02 snapshot; session_state keeps only debate_id.
+"""Streamlit surface (docs/architecture.md 3.2-3.3). Debate state lives in the H-02 snapshot.
 
     uv run --env-file .env streamlit run app.py
 """
@@ -12,14 +12,14 @@ import streamlit as st
 
 import ui
 from solo_debate.config import INTERJECT_MAX_CHARS, USER_TURN_GRACE_SECONDS
-from solo_debate.contracts import SetupRequest
+from solo_debate.contracts import TEAM_MEMO_LABELS, DebateSession, SetupRequest
 from solo_debate.llm import GeminiAdapter, LLMError
 from solo_debate.nodes.n03_resolve_next_turn import resolve_next_turn
 from solo_debate.nodes.n07_accept_user_speech import interjection_open, interjections_left
 from solo_debate.order import STAGE_LABELS
 from solo_debate.store import DebateStore, load_topics
 from solo_debate.workflows.t01_setup import setup_debate
-from solo_debate.workflows.t02_turn_cycle import run_agent_turn, submit_interjection, submit_user_turn
+from solo_debate.workflows.t02_turn_cycle import run_agent_turn, submit_interjection, submit_team_memo, submit_user_turn
 from solo_debate.workflows.t03_judging import judge
 
 RUBRIC_LABELS = {"logic": "논리", "evidence": "근거", "rebuttal": "반박", "delivery": "전달"}
@@ -78,6 +78,57 @@ def show_entry(session, e) -> None:
                            cut=e.stage == "interjection", tags=("시간 초과 · 팀원이 대신 발언",) if e.timed_out else ()))
 
 
+def save_team_memo(debate_id: str, kind_key: str, text_key: str, result_key: str) -> None:
+    result = submit_team_memo(debate_id, st.session_state[text_key] or "", st.session_state[kind_key], store=store())
+    if result.status == "success":
+        st.session_state[text_key] = ""
+    st.session_state[result_key] = result.error_code or "saved"
+
+
+def show_team_memos(session: DebateSession, *, pauses_turn: bool) -> bool:
+    if session.user_seat_id is None:
+        return False
+    panel = st.popover("팀 메모", icon=":material/sticky_note_2:", key="team_memo_launcher", on_change="rerun")
+    if not panel.open:
+        return False
+
+    form_key = f"team_memo_{session.debate_id}"
+    kind_key, text_key, result_key = (f"{form_key}_{suffix}" for suffix in ("kind", "text", "result"))
+    notes = session.team_memos.get(session.user_side, [])
+    other_side = "CON" if session.user_side == "PRO" else "PRO"
+    recent = next((entry for entry in reversed(session.transcript) if entry.seat.startswith(other_side + "-")), None)
+    with panel, st.container(key="team_memo_board"):
+        st.markdown("**우리 팀 메모**")
+        if pauses_turn:
+            st.caption("메모를 닫으면 토론이 이어져요.")
+        if notes:
+            with st.container(key="team_memo_entries", gap="xsmall"):
+                for memo in reversed(notes):
+                    member = session.roster.get(memo.seat)
+                    author = "나" if memo.seat == session.user_seat_id else f"{member.name if member else memo.seat} · AI"
+                    ui.memo_card(author, TEAM_MEMO_LABELS[memo.kind], memo.memo)
+        else:
+            st.caption("아직 팀 메모가 없어요.")
+        if recent is not None:
+            with st.expander("최근 상대 발언"):
+                ui.memo_card(speaker(session, recent.seat), STAGE_LABELS[recent.stage], recent.text)
+        with st.form(form_key, border=False, enter_to_submit=False):
+            st.selectbox("메모 유형", ("request", "opponent_summary", "strategy"), format_func=TEAM_MEMO_LABELS.__getitem__,
+                         key=kind_key, persist_state="page")
+            st.text_area("메모 내용", key=text_key, height=100, persist_state="page",
+                         placeholder="팀원에게 부탁할 내용이나 상대가 말한 핵심을 적어 보세요.")
+            st.form_submit_button("메모 남기기", on_click=save_team_memo,
+                                  args=(session.debate_id, kind_key, text_key, result_key), type="primary")
+        result = st.session_state.pop(result_key, None)
+        if result == "saved":
+            st.caption("팀 메모를 저장했어요.")
+        elif result == "EMPTY_MEMO":
+            st.warning("메모 내용을 입력해 주세요.")
+        elif result:
+            st.error("메모를 저장하지 못했어요. 다시 시도해 주세요.")
+    return True
+
+
 def show_judgment(session) -> None:
     j = session.judgment
     winner = {"PRO": "찬성 팀 승리", "CON": "반대 팀 승리", "DRAW": "무승부"}[j["winner"]]
@@ -104,6 +155,9 @@ def debate(debate_id: str) -> None:
         show_entry(session, e)
 
     nt = resolve_next_turn(session, now()).data
+    pauses_turn = nt.kind in ("agent_turn", "judge_ready")
+    if show_team_memos(session, pauses_turn=pauses_turn) and pauses_turn:
+        return
     try:
         if nt.kind == "agent_turn":
             agent_turn(debate_id, session, nt)
@@ -176,6 +230,8 @@ def agent_turn(debate_id: str, session, nt) -> None:
     r = run_agent_turn(debate_id, llm=llm(), store=store(), now=now(),
                        on_token=lambda t: (buf.append(t), box.markdown(card("".join(buf), True), unsafe_allow_html=True)))
     if r.status == "error":
+        if r.error_code == "STALE_STATE":
+            st.rerun()
         fail(r)
     st.rerun()
 

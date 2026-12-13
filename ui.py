@@ -67,6 +67,36 @@ button[kind="primary"], button[kind="primaryFormSubmit"], button[data-testid="st
 [data-testid="stAlert"] { background: linear-gradient(90deg, rgba(255,61,127,.18), rgba(255,138,61,.12)); border:1px solid rgba(255,61,127,.55); border-radius:14px; animation: glow 1.6s ease-in-out infinite alternate; }
 [data-testid="stAlert"] p { color: var(--ink); font-weight:700; }
 
+/* team memo button and notes */
+.st-key-team_memo_launcher {
+  position: fixed; left: 1rem; top: 50%; transform: translateY(-50%); z-index: 3; width: max-content !important;
+}
+.st-key-team_memo_launcher button {
+  background: #161833; border: 1px solid rgba(255,209,102,.55); border-radius: 14px;
+  color: var(--ink); box-shadow: 0 6px 22px rgba(0,0,0,.3); padding: .55rem .7rem;
+}
+.st-key-team_memo_launcher button:hover,
+.st-key-team_memo_launcher button:focus-visible { border-color: var(--gold); color: var(--ink); }
+.st-key-team_memo_launcher [data-testid="stIconMaterial"] { color: var(--gold); }
+.st-key-team_memo_board { width: min(21rem, calc(100vw - 3rem)) !important; }
+.st-key-team_memo_board .st-key-team_memo_entries { max-height: 10rem; overflow-y: auto; }
+.st-key-team_memo_board [data-testid="stForm"] { background: transparent; border: 0; backdrop-filter: none; }
+.team-memo-card {
+  background: var(--glass); border: 1px solid var(--line); border-radius: 12px;
+  padding: .6rem .75rem; color: var(--ink); line-height: 1.55; overflow-wrap: anywhere;
+}
+.team-memo-card .memo-meta { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .25rem; font-size: .78rem; }
+.team-memo-card .memo-meta span { color: var(--gold); }
+@media (max-width: 1100px) {
+  .st-key-team_memo_launcher { left: .5rem; }
+  .st-key-team_memo_launcher button [data-testid="stMarkdownContainer"] {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+}
+@media (max-width: 650px) {
+  .st-key-team_memo_launcher { top: auto; bottom: max(1rem, env(safe-area-inset-bottom)); transform: none; }
+}
+
 /* debate header */
 .stage { position:relative; border-radius:22px; padding:1.3rem 1.4rem; margin-bottom:1rem; background: linear-gradient(135deg, rgba(255,61,127,.16), rgba(122,92,255,.14) 50%, rgba(46,230,255,.16)); border:1px solid var(--line); overflow:hidden; }
 .stage .live { display:inline-flex; align-items:center; gap:.4rem; font-size:.75rem; font-weight:900; color:#fff; background:#ff2d55; padding:.2rem .6rem; border-radius:6px; letter-spacing:.15em; }
@@ -183,6 +213,11 @@ def stage_banner(motion: str, roster) -> None:
 def _lines(text: str) -> str:
     # One-line HTML: a blank line would end Streamlit's HTML block and let markdown parse the speech.
     return "<br>".join(escape(line) for line in text.strip().splitlines() if line.strip())
+
+
+def memo_card(author: str, kind: str, text: str) -> None:
+    html(f'<div class="team-memo-card"><div class="memo-meta"><strong>{escape(author)}</strong>'
+         f'<span>{escape(kind)}</span></div><div>{_lines(text)}</div></div>')
 
 
 def speech_html(*, side: str, name: str, who: str, stage: str, text: str, me: bool = False,

@@ -16,6 +16,12 @@ Team = Literal["PRO", "CON"]
 Stage = Literal["opening", "constructive", "rebuttal", "rerebuttal", "closing", "judgment", "interjection"]
 Trait = Literal["logic", "case", "value", "attack"]
 Mode = Literal["interactive", "auto"]
+TeamMemoKind = Literal["strategy", "request", "opponent_summary"]
+TEAM_MEMO_LABELS: dict[TeamMemoKind, str] = {
+    "strategy": "전략",
+    "request": "팀원 요청",
+    "opponent_summary": "상대 발언 요약",
+}
 
 
 # --- common return contract -------------------------------------------------
@@ -123,6 +129,21 @@ class TeamMemo(BaseModel):
     index: int
     seat: str
     memo: str
+    kind: TeamMemoKind = "strategy"
+
+    @classmethod
+    def from_agent(cls, *, index: int, seat: str, text: str) -> TeamMemo | None:
+        text = text.strip()
+        kind: TeamMemoKind = "strategy"
+        for candidate, label in TEAM_MEMO_LABELS.items():
+            prefix = f"[{label}]"
+            if text.startswith(prefix):
+                kind = candidate
+                text = text.removeprefix(prefix).strip()
+                break
+        if text:
+            return cls(index=index, seat=seat, memo=text, kind=kind)
+        return None
 
 
 class DebateSession(BaseModel):
