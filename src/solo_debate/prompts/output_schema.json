@@ -1,0 +1,9 @@
+{
+  "team_scores": {
+    "PRO": {"logic": 4, "evidence": 3, "rebuttal": 4, "delivery": 4},
+    "CON": {"logic": 3, "evidence": 4, "rebuttal": 3, "delivery": 4}
+  },
+  "rationale": {"PRO": "200자 이내", "CON": "200자 이내"},
+  "user_feedback": null,
+  "summary": "총평 300자 이내"
+}

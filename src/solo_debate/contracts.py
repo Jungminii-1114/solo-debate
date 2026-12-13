@@ -255,3 +255,29 @@ class Judgment(BaseModel):
     debate_id: str | None = None
     judged_at: datetime | None = None
     llm_calls: int = 0
+
+
+# --- A/B compare (T-04) ------------------------------------------------------------
+
+class BaselineRaw(BaseModel):
+    run_no: int
+    text: str
+    latency_ms: int | None = None
+    attempts: int = 1
+    prompt_version: str
+
+
+class ParsedSlot(BaseModel):
+    seat: str
+    stage: Stage
+    char_count: int
+
+
+class ParsedRun(BaseModel):
+    """Same shape for A (parsed text) and B (session transcript), so N-14 treats them alike."""
+    variant: Literal["A", "B"]
+    run_no: int
+    slots: list[ParsedSlot] = Field(default_factory=list)
+    unknown_headers: list[str] = Field(default_factory=list)
+    preamble_chars: int = 0
+    judgment_payload: dict | None = None

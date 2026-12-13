@@ -63,7 +63,7 @@ class GeminiAdapter:
 
     def complete(self, system: str, user: str, *, json_mode: bool = False, on_token: OnToken = None) -> LLMReply:
         config = self._types.GenerateContentConfig(
-            system_instruction=system,
+            system_instruction=system or None,
             response_mime_type="application/json" if json_mode else None,
         )
         streamed = False
