@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 
 import streamlit as st
 
+import ui
 from solo_debate.config import INTERJECT_MAX_CHARS, USER_TURN_GRACE_SECONDS
 from solo_debate.contracts import SetupRequest
 from solo_debate.llm import GeminiAdapter, LLMError
@@ -48,13 +49,9 @@ def fail(r) -> None:
 
 
 def landing() -> None:
-    st.title("솔로 토론 아레나")
-    st.caption("친구가 없어도 3:3 팀 토론. 나머지 5명과 사회자는 AI입니다.")
     topics = load_topics()
     playable = [t for t in topics if t["playable"]]
-    for t in topics:
-        if not t["playable"]:
-            st.caption(f"준비 중 · {t['title']}")
+    ui.hero([t["title"] for t in topics if not t["playable"]])
     topic = st.radio("주제", playable, format_func=lambda t: t["motion"])
     side = st.radio("내 팀", ["PRO", "CON"], format_func={"PRO": "찬성", "CON": "반대"}.get, horizontal=True)
     seat = st.radio("내 자리", [1, 2, 3], format_func=lambda n: f"{n}번 토론자", horizontal=True)
@@ -75,25 +72,23 @@ def speaker(session, seat: str) -> str:
 
 
 def show_entry(session, e) -> None:
-    with st.chat_message("user" if e.controller == "human" else "assistant"):
-        tag = " · 시간 초과로 팀원이 대신 발언" if e.timed_out else ""
-        st.markdown(f"**{speaker(session, e.seat)} — {STAGE_LABELS[e.stage]}**{tag}")
-        st.write(e.text)
+    a = session.roster.get(e.seat)
+    ui.html(ui.speech_html(side=e.seat.split("-")[0], name=a.name if a else "", who=speaker(session, e.seat),
+                           stage=STAGE_LABELS[e.stage], text=e.text, me=e.controller == "human",
+                           cut=e.stage == "interjection", tags=("시간 초과 · 팀원이 대신 발언",) if e.timed_out else ()))
 
 
 def show_judgment(session) -> None:
     j = session.judgment
     winner = {"PRO": "찬성 팀 승리", "CON": "반대 팀 승리", "DRAW": "무승부"}[j["winner"]]
     st.header(f"판정: {winner}")
-    rows = [{"항목": RUBRIC_LABELS.get(k, k), "찬성": j["team_scores"]["PRO"][k], "반대": j["team_scores"]["CON"][k]}
-            for k in j["team_scores"]["PRO"]]
-    rows.append({"항목": "합계", "찬성": j["totals"]["PRO"], "반대": j["totals"]["CON"]})
-    st.table(rows)
-    st.write(j["summary"])
+    ui.verdict(j, RUBRIC_LABELS)
+    if st.session_state.get("celebrated") != session.debate_id:
+        st.session_state["celebrated"] = session.debate_id
+        st.balloons()
     if j.get("user_feedback"):
         st.subheader("나에게 주는 피드백")
-        for k, v in j["user_feedback"].items():
-            st.markdown(f"- **{FEEDBACK_LABELS.get(k, k)}**: {v}")
+        ui.feedback(j["user_feedback"], FEEDBACK_LABELS)
     if st.button("새 토론"):
         del st.session_state["debate_id"]
         st.rerun()
@@ -104,10 +99,7 @@ def debate(debate_id: str) -> None:
     if session is None:
         del st.session_state["debate_id"]
         st.rerun()
-    st.title(session.motion)
-    with st.expander("참가자", expanded=session.cursor == 0):
-        for a in session.roster.seats:
-            st.write(speaker(session, a.seat))
+    ui.stage_banner(session.motion, session.roster)
     for e in session.transcript:
         show_entry(session, e)
 
@@ -175,13 +167,16 @@ def agent_turn(debate_id: str, session, nt) -> None:
             time.sleep(0.5)
             bar.progress((i + 1) / steps, text=f"곧 다음 발언: {nxt}")
 
-    with st.chat_message("assistant"):
-        st.markdown(f"**{nxt}**")
-        box, buf = st.empty(), []
-        r = run_agent_turn(debate_id, llm=llm(), store=store(), now=now(),
-                           on_token=lambda t: (buf.append(t), box.write("".join(buf))))
-        if r.status == "error":
-            fail(r)
+    a = session.roster.get(nt.slot.seat)
+    card = lambda text, typing: ui.speech_html(side=nt.slot.seat.split("-")[0], name=a.name if a else "",  # noqa: E731
+                                               who=speaker(session, nt.slot.seat), stage=STAGE_LABELS[nt.slot.stage],
+                                               text=text, typing=typing)
+    box, buf = st.empty(), []
+    box.markdown(card("", True), unsafe_allow_html=True)
+    r = run_agent_turn(debate_id, llm=llm(), store=store(), now=now(),
+                       on_token=lambda t: (buf.append(t), box.markdown(card("".join(buf), True), unsafe_allow_html=True)))
+    if r.status == "error":
+        fail(r)
     st.rerun()
 
 
@@ -204,7 +199,8 @@ def user_turn(debate_id: str, nt) -> None:
         st.rerun()
 
 
-st.set_page_config(page_title="솔로 토론 아레나")
+st.set_page_config(page_title="솔로 토론 아레나", page_icon="⚔️")
+ui.inject()
 if "debate_id" in st.session_state:
     debate(st.session_state["debate_id"])
 else:
