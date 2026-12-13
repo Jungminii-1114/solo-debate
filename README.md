@@ -163,6 +163,7 @@ uv run --env-file .env python scripts/ab_compare.py --runs 5 --topic 1
 - **AI:** Google Gemini (토론자와 사회자 모두 같은 모델)
 - **연동:** MCP 서버 (Claude Desktop), 판정 Skill
 - **저장:** 토론마다 JSON 파일 하나 (`runs/debates/`)
+- **안전장치:** Claude Code Hook(`.claude/settings.json`)이 커밋 직전 변경을 검사해 Google API 키가 있으면 커밋을 막습니다.
 
 ```
 app.py                  웹 화면
