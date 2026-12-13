@@ -62,10 +62,11 @@ class GeminiAdapter:
         return cls(key, model, min_interval_s=float(os.environ.get("MIN_CALL_INTERVAL_S", "0")))
 
     def complete(self, system: str, user: str, *, json_mode: bool = False, on_token: OnToken = None,
-                 temperature: float | None = None) -> LLMReply:
+                 temperature: float | None = None, response_json_schema: dict | None = None) -> LLMReply:
         config = self._types.GenerateContentConfig(
             system_instruction=system or None,
-            response_mime_type="application/json" if json_mode else None,
+            response_mime_type="application/json" if json_mode or response_json_schema is not None else None,
+            response_json_schema=response_json_schema,
             temperature=temperature,
         )
         streamed = False
@@ -120,7 +121,7 @@ class FakeAdapter:
         self.calls: list[dict] = []
 
     def complete(self, system: str, user: str, *, json_mode: bool = False, on_token: OnToken = None,
-                 temperature: float | None = None) -> LLMReply:
+                 temperature: float | None = None, response_json_schema: dict | None = None) -> LLMReply:
         self.calls.append({"system": system, "user": user, "json_mode": json_mode, "temperature": temperature})
         item = self.replies.pop(0)
         if isinstance(item, LLMError):

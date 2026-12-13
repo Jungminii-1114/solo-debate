@@ -5,6 +5,7 @@ from __future__ import annotations
 import secrets
 from datetime import datetime
 
+from ..config import GENERATED_TOPIC_ID
 from ..contracts import DebateSession, NodeResult, SetupRequest, SetupResult, StepDiagnostic
 from ..nodes.n01_validate_setup import validate_setup
 from ..nodes.n02_assign_roster import assign_roster
@@ -19,7 +20,8 @@ def new_debate_id() -> str:
 
 def setup_debate(req: SetupRequest, *, store: DebateStore, now: datetime,
                  topics: list[dict] | None = None, personas: dict | None = None) -> NodeResult[SetupResult]:
-    r1 = validate_setup(req, topics if topics is not None else load_topics())
+    catalog = topics if topics is not None else load_topics()
+    r1 = validate_setup(req, catalog)
     diags = {"n01_validate_setup": _summary(r1)}
     if r1.status == "error":
         return NodeResult(status="error", diagnostics=diags)
@@ -35,6 +37,8 @@ def setup_debate(req: SetupRequest, *, store: DebateStore, now: datetime,
         created_at=now,
         topic_id=setup.topic_id,
         motion=setup.motion,
+        topic_snapshot=next(t for t in catalog if t["topic_id"] == setup.topic_id)
+        if setup.topic_id == GENERATED_TOPIC_ID else None,
         team_size=setup.team_size,
         user_side=setup.user_side,
         user_seat_id=setup.user_seat_id,

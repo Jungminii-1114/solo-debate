@@ -23,6 +23,8 @@ def load_terms() -> list[str]:
 
 
 def _topic(session: DebateSession) -> dict:
+    if session.topic_snapshot is not None:
+        return session.topic_snapshot
     return next(t for t in load_topics() if t["topic_id"] == session.topic_id)
 
 

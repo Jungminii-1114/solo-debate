@@ -1,0 +1,308 @@
+[
+  {
+    "title": "고객상담 AI 보조",
+    "anchor": "상담원",
+    "scope": "고객상담에서 사람이 답변을 최종 전송하는 AI 보조 정책",
+    "brief": {
+      "background": "한 고객지원 기업에서 상담원에게 생성형 AI 답변 제안을 제공했다. 연구는 문의 해결 건수와 상담 품질을 숙련도별로 살폈고, 공동 저자는 인터뷰에서 업무별로 도입 효과가 다를 수 있다고 설명했다.",
+      "source": "공개 원문을 바탕으로 정리한 토론 자료",
+      "sources": [
+        {
+          "id": 1,
+          "kind": "학술 논문",
+          "publisher": "The Quarterly Journal of Economics",
+          "title": "Generative AI at Work",
+          "url": "https://academic.oup.com/qje/article/140/2/889/7990658"
+        },
+        {
+          "id": 2,
+          "kind": "연구자 인터뷰",
+          "publisher": "Harvard Business School",
+          "title": "Erik Brynjolfsson on how AI is rewriting the rules of the economy",
+          "url": "https://www.hbs.edu/managing-the-future-of-work/podcast/erik-brynjolfsson-on-how-ai-is-rewriting-the-rules-of-the-economy"
+        }
+      ]
+    },
+    "evidence": {
+      "PRO": [
+        {
+          "title": "업무 처리 속도",
+          "body": "연구 대상 기업에서 AI 보조를 받은 상담원은 시간당 더 많은 문의를 해결했다. 처리량으로 도입 편익을 따져 볼 수 있다.",
+          "source_id": 1
+        },
+        {
+          "title": "신입의 숙련 지원",
+          "body": "연구자 인터뷰에서는 경험이 적은 상담원에게서 효과가 더 컸던 점을 설명한다. 신입 교육에 우선 적용할 근거가 된다.",
+          "source_id": 2
+        }
+      ],
+      "CON": [
+        {
+          "title": "숙련도에 따라 다른 효과",
+          "body": "논문에서 숙련 상담원은 속도 개선이 작고 일부 품질 지표가 하락했다. 모두에게 적용하기 전에 품질을 별도로 비교할 필요가 있다.",
+          "source_id": 1
+        },
+        {
+          "title": "예외 처리의 역할",
+          "body": "인터뷰에서는 드문 사례에 사람이 유리할 수 있다고 설명한다. 표준 문의와 예외 문의의 검토 기준을 나눌 수 있다.",
+          "source_id": 2
+        }
+      ]
+    }
+  },
+  {
+    "title": "공공 행정 챗봇",
+    "anchor": "행정 챗봇",
+    "scope": "시민·사업자에게 공공기관의 AI 안내를 어느 범위까지 제공할지에 관한 정책",
+    "brief": {
+      "background": "뉴욕시는 MyCity 챗봇으로 사업자에게 시의 서비스와 절차를 안내했다. AP 보도와 뉴욕시 감사보고서는 일부 문의에 정확하지 않거나 일관되지 않은 답변이 나온 사례를 다뤘다.",
+      "source": "공개 원문을 바탕으로 정리한 토론 자료",
+      "sources": [
+        {
+          "id": 1,
+          "kind": "뉴스 기사",
+          "publisher": "AP News",
+          "title": "NYC’s AI chatbot gave wrong advice to businesses",
+          "url": "https://apnews.com/article/new-york-city-chatbot-misinformation-6ebc71db5b770b9969c906a7ee4fae21"
+        },
+        {
+          "id": 2,
+          "kind": "감사보고서",
+          "publisher": "뉴욕시 감사원",
+          "title": "MyCity System Development Audit",
+          "url": "https://comptroller.nyc.gov/wp-content/uploads/2026/02/MyCity-System-Development-Public-Final-report-12-30-25-final-copy.pdf#page=20"
+        }
+      ]
+    },
+    "evidence": {
+      "PRO": [
+        {
+          "title": "여러 절차를 한 곳에서 안내",
+          "body": "AP는 사업자가 여러 행정 절차를 한 곳에서 찾도록 만든 서비스라고 설명한다. 문서와 담당 창구를 연결하는 범위부터 활용할 수 있다.",
+          "source_id": 1
+        },
+        {
+          "title": "피드백을 통한 개선",
+          "body": "감사보고서에 이용자 피드백과 답변 정확도 점검이 나온다. 제한 도입 후 오류가 자주 발생하는 주제를 관리할 수 있다.",
+          "source_id": 2
+        }
+      ],
+      "CON": [
+        {
+          "title": "잘못된 규정 안내",
+          "body": "AP는 챗봇이 규정을 잘못 안내한 사례를 보도했다. 중요한 거래나 신청을 답변대로 처리할 때의 영향은 더 클 수 있다.",
+          "source_id": 1
+        },
+        {
+          "title": "답변 일관성",
+          "body": "감사팀은 동일 질문에 다른 답이 나온 경우를 확인했다. 배포 전 반복 시험과 공식 원문으로 넘어가는 경로를 마련할 근거다.",
+          "source_id": 2
+        }
+      ]
+    }
+  },
+  {
+    "title": "음성 복제 사기와 금융 확인",
+    "anchor": "음성 복제",
+    "scope": "음성 사기를 줄이기 위한 금융 거래 확인 절차의 대상과 범위",
+    "brief": {
+      "background": "FBI 인터넷범죄신고센터는 AI로 만든 음성이 금융사기와 사칭에 악용될 수 있다고 알렸다. FBI 현장 사무소는 금융 거래나 민감 정보 요청에서 통신의 진위를 확인하는 것이 중요하다고 설명했다.",
+      "source": "공개 원문을 바탕으로 정리한 토론 자료",
+      "sources": [
+        {
+          "id": 1,
+          "kind": "공식 안내",
+          "publisher": "FBI IC3",
+          "title": "Criminals Use Generative Artificial Intelligence to Facilitate Financial Fraud",
+          "url": "https://www.ic3.gov/psa/2024/psa241203"
+        },
+        {
+          "id": 2,
+          "kind": "공식 안내",
+          "publisher": "FBI San Francisco",
+          "title": "FBI Warns of Increasing Threat of Cyber Criminals Utilizing AI",
+          "url": "https://www.fbi.gov/contact-us/field-offices/sanfrancisco/news/fbi-warns-of-increasing-threat-of-cyber-criminals-utilizing-artificial-intelligence"
+        }
+      ]
+    },
+    "evidence": {
+      "PRO": [
+        {
+          "title": "위험 거래에 별도 확인",
+          "body": "IC3는 음성 복제가 사칭의 신빙성을 높일 수 있다고 설명한다. 익숙한 목소리만으로 승인하기 어려운 거래에 별도 확인을 둘 근거다.",
+          "source_id": 1
+        },
+        {
+          "title": "업무 절차로 확인",
+          "body": "FBI는 금융 거래 요청의 진위 확인과 직원 교육을 권한다. 위험이 높은 거래에 확인 규칙을 두는 방안을 논의할 수 있다.",
+          "source_id": 2
+        }
+      ],
+      "CON": [
+        {
+          "title": "확인 대상의 범위",
+          "body": "IC3 경보에는 여러 사칭 방식이 등장한다. 모든 거래에 같은 절차를 적용할 때 생기는 지연과 접근성 부담도 따져야 한다.",
+          "source_id": 1
+        },
+        {
+          "title": "현장 운영 비용",
+          "body": "FBI는 확인 기술과 직원 교육을 함께 언급한다. 추가 확인이 쉬운 절차와 예외 처리를 마련하는 데도 운영 비용이 든다.",
+          "source_id": 2
+        }
+      ]
+    }
+  },
+  {
+    "title": "알고리즘 대출 심사와 공정성",
+    "anchor": "대출 심사",
+    "scope": "금융사의 자동 심사 보조 범위와 직원 재검토 기준",
+    "brief": {
+      "background": "미국 주택담보대출 연구는 대면과 핀테크 경로에서 가격 차별이 어떻게 다른지 분석했다. NIST의 AI 위험관리 프레임워크는 공정성과 설명 가능성을 모델 위험 평가 항목으로 다룬다.",
+      "source": "공개 원문을 바탕으로 정리한 토론 자료",
+      "sources": [
+        {
+          "id": 1,
+          "kind": "연구 논문",
+          "publisher": "NBER",
+          "title": "Consumer-Lending Discrimination in the FinTech Era",
+          "url": "https://www.nber.org/papers/w25943"
+        },
+        {
+          "id": 2,
+          "kind": "공식 프레임워크",
+          "publisher": "NIST",
+          "title": "AI Risk Management Framework 1.0",
+          "url": "https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.100-1.pdf"
+        }
+      ]
+    },
+    "evidence": {
+      "PRO": [
+        {
+          "title": "대면 과정의 편향 완화 가능성",
+          "body": "미국 주택담보대출 연구에서 핀테크 경로의 가격 차별 정도는 대면 경로보다 낮게 관측됐다. 자동화된 기준 활용의 가능성을 보여 준다.",
+          "source_id": 1
+        },
+        {
+          "title": "평가 기준을 정한 도입",
+          "body": "NIST는 공정성과 설명 가능성을 위험관리 항목으로 다룬다. 기준을 정하고 보조 기능부터 제한적으로 도입하는 방법이 있다.",
+          "source_id": 2
+        }
+      ],
+      "CON": [
+        {
+          "title": "남아 있는 가격 격차",
+          "body": "같은 연구의 핀테크 경로에도 가격 격차가 있었다. 심사 방식과 함께 고객 집단별 결과를 살필 필요가 있다.",
+          "source_id": 1
+        },
+        {
+          "title": "설명과 재검토",
+          "body": "NIST는 설명 가능성과 책임성을 다룬다. 불리한 결과를 받은 고객에게 설명과 재검토 절차를 어떻게 제공할지 토론할 수 있다.",
+          "source_id": 2
+        }
+      ]
+    }
+  },
+  {
+    "title": "오픈뱅킹 거래 데이터 활용",
+    "anchor": "오픈뱅킹",
+    "scope": "고객 동의에 기반한 거래 데이터 활용 범위를 확대할지에 관한 정책",
+    "brief": {
+      "background": "오픈뱅킹에서는 고객이 거래 데이터를 금융사나 핀테크와 공유한다. 영란은행 작업논문은 영국 자료로 금융 조언과 신용 시장의 변화를 분석했고, Open Banking Limited는 영국 이용 현황을 보고했다.",
+      "source": "공개 원문을 바탕으로 정리한 토론 자료",
+      "sources": [
+        {
+          "id": 1,
+          "kind": "연구 논문",
+          "publisher": "Bank of England",
+          "title": "Customer data access and fintech entry: early evidence from open banking",
+          "url": "https://www.bankofengland.co.uk/working-paper/2024/customer-data-access-and-fintech-entry-early-evidence-from-open-banking"
+        },
+        {
+          "id": 2,
+          "kind": "산업 보고서",
+          "publisher": "Open Banking Limited",
+          "title": "Impact Report 7",
+          "url": "https://www.openbanking.org.uk/insights/obl-impact-report-7-open-banking-delivers-real-world-impact-as-adoption-accelerates-year-on-year/"
+        }
+      ]
+    },
+    "evidence": {
+      "PRO": [
+        {
+          "title": "서비스 접근과 경쟁",
+          "body": "영란은행 작업논문은 고객이 금융 조언과 신용에 접근하고 중소기업이 새 핀테크 대출 관계를 형성하는 사례를 분석했다.",
+          "source_id": 1
+        },
+        {
+          "title": "이용 사례 확장",
+          "body": "OBL 보고서는 영국에서 오픈뱅킹 결제가 여러 부문으로 확대된 사례를 제시한다. 서비스 선택권의 편익을 논의할 수 있다.",
+          "source_id": 2
+        }
+      ],
+      "CON": [
+        {
+          "title": "개인정보에 민감한 고객",
+          "body": "영란은행 연구 모형에서는 신용 서비스 경쟁의 편익 일부가 개인정보에 민감한 고객 등의 가격 부담으로 상쇄됐다.",
+          "source_id": 1
+        },
+        {
+          "title": "동의 과정의 질",
+          "body": "OBL의 이용 현황은 보급 규모를 보여 준다. 고객이 공유 범위나 철회 방법을 이해했는지는 별도의 평가가 필요하다.",
+          "source_id": 2
+        }
+      ]
+    }
+  },
+  {
+    "title": "보이스피싱 피해구제 서류 AI",
+    "anchor": "피해구제",
+    "scope": "은행이 피해구제 서류 분류와 항목 추출에 AI를 사용할 범위 및 직원 확인 조건",
+    "brief": {
+      "background": "IBK기업은행은 보이스피싱 피해구제 팩스 서류의 분류와 항목 추출에 VLM을 적용하는 실증을 진행했다. 중소기업 기술마켓 사례와 이데일리 보도는 다룬 문서와 처리시간 변화를 설명한다.",
+      "source": "공개 원문을 바탕으로 정리한 토론 자료",
+      "sources": [
+        {
+          "id": 1,
+          "kind": "실증 사례",
+          "publisher": "중소기업 기술마켓",
+          "title": "IBK기업은행 VLM 기반 보이스피싱 피해구제 서류 자동화 실증",
+          "url": "https://aihub.techmarket.kr/ibk%EA%B8%B0%EC%97%85%EC%9D%80%ED%96%89-vlm-%EA%B8%B0%EB%B0%98-%EB%B3%B4%EC%9D%B4%EC%8A%A4%ED%94%BC%EC%8B%B1-%ED%94%BC%ED%95%B4%EA%B5%AC%EC%A0%9C-%EC%84%9C%EB%A5%98-%EC%9E%90%EB%8F%99%ED%99%94-%EC%8B%A4%EC%A6%9D-poc-408570"
+        },
+        {
+          "id": 2,
+          "kind": "뉴스 기사",
+          "publisher": "이데일리",
+          "title": "보이스피싱 피해구제에 AI…한국딥러닝·기업은행 맞손",
+          "url": "https://www4.edaily.co.kr/News/Read?mediaCodeNo=257&newsId=06504246645618168"
+        }
+      ]
+    },
+    "evidence": {
+      "PRO": [
+        {
+          "title": "반복 입력 줄이기",
+          "body": "실증 자료는 직원이 항목을 찾아 다시 입력하던 업무에 AI 분류와 추출을 적용한 과정을 보여 준다. 반복 업무부터 보조할 근거다.",
+          "source_id": 1
+        },
+        {
+          "title": "신속 처리 가능성",
+          "body": "이데일리는 실증에서 서류 처리시간이 줄었다고 전했다. 피해구제에서 입력 시간을 줄이는 편익을 논의할 수 있다.",
+          "source_id": 2
+        }
+      ],
+      "CON": [
+        {
+          "title": "판독이 까다로운 문서",
+          "body": "실증 자료에는 저화질 팩스와 손글씨, 도장 등이 등장한다. 값이 잘못 추출되거나 누락됐을 때 확인할 지점이 필요하다.",
+          "source_id": 1
+        },
+        {
+          "title": "실증 결과의 적용 범위",
+          "body": "보도에서 다룬 시간 단축은 공동 실증 결과다. 실제 접수에 적용하기 전에 예외 처리와 최종 판단 책임을 어디에 둘지 논의할 수 있다.",
+          "source_id": 2
+        }
+      ]
+    }
+  }
+]

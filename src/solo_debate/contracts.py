@@ -152,6 +152,7 @@ class DebateSession(BaseModel):
     created_at: datetime
     topic_id: int
     motion: str
+    topic_snapshot: dict | None = None
     team_size: Literal[3, 4]
     user_side: Team
     user_seat_id: str | None

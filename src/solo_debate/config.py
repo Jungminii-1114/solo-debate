@@ -10,6 +10,7 @@ USER_TURN_SECONDS = 120
 USER_TURN_GRACE_SECONDS = 5
 INTERJECT_MAX_CHARS = 200
 INTERJECT_LIMIT = 2  # per debate
+GENERATED_TOPIC_ID = 0  # resolved from its owning session, outside the preset catalog
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 DATA_DIR = PACKAGE_DIR / "data"

@@ -11,13 +11,14 @@ from datetime import datetime, timedelta, timezone
 import streamlit as st
 
 import ui
-from solo_debate.config import INTERJECT_MAX_CHARS, USER_TURN_GRACE_SECONDS
+from solo_debate.config import GENERATED_TOPIC_ID, INTERJECT_MAX_CHARS, USER_TURN_GRACE_SECONDS
 from solo_debate.contracts import TEAM_MEMO_LABELS, DebateSession, SetupRequest
 from solo_debate.llm import GeminiAdapter, LLMError
 from solo_debate.nodes.n03_resolve_next_turn import resolve_next_turn
 from solo_debate.nodes.n07_accept_user_speech import interjection_open, interjections_left
 from solo_debate.order import STAGE_LABELS
 from solo_debate.store import DebateStore, load_topics
+from solo_debate.topic_generator import generate_topic
 from solo_debate.workflows.t01_setup import setup_debate
 from solo_debate.workflows.t02_turn_cycle import run_agent_turn, submit_interjection, submit_team_memo, submit_user_turn
 from solo_debate.workflows.t03_judging import judge
@@ -53,21 +54,56 @@ def show_preparation(topic: dict) -> None:
     ui.preparation(topic)
 
 
+def draw_topic(playable: list[dict]) -> dict | None:
+    topic = st.session_state.get("generated_topic")
+    if topic and not topic["brief"].get("sources"):
+        st.session_state.pop("generated_topic")
+        topic = None
+    if st.button("다른 주제 뽑기" if topic else "랜덤 주제 뽑기", icon=":material/shuffle:"):
+        recent = st.session_state.get("recent_random_motions", [])
+        known = [text for preset in playable for text in (preset["title"], preset["motion"])]
+        try:
+            with st.spinner("논제와 한 페이지 준비 자료를 만드는 중…"):
+                topic = generate_topic(llm(), recent_topics=known + recent)
+        except LLMError as exc:
+            if exc.code == "CONFIG_MISSING":
+                st.error("랜덤 주제를 뽑으려면 Gemini API 설정이 필요해요.")
+            elif exc.code == "LLM_RATE_LIMITED":
+                st.warning("Gemini 호출 한도에 도달했어요. 잠시 후 다시 뽑거나 직접 선택해 주세요.")
+            else:
+                st.warning("새 논제와 자료를 준비하지 못했어요. 다시 뽑거나 직접 선택해 주세요.")
+        else:
+            st.session_state["generated_topic"] = topic
+            st.session_state["recent_random_motions"] = (recent + [topic["title"], topic["motion"]])[-16:]
+            show_preparation(topic)
+    if topic is not None:
+        st.text(topic["motion"])
+    return topic
+
+
 def landing() -> None:
     topics = load_topics()
     playable = [t for t in topics if t["playable"]]
     ui.hero([t["title"] for t in topics if not t["playable"]])
-    topic = st.radio("주제", playable, format_func=lambda t: t["motion"])
+    mode = st.radio("주제 방식", ("직접 선택", "Gemini 랜덤"), horizontal=True)
+    topic = (
+        st.radio("주제", playable, format_func=lambda t: t["motion"])
+        if mode == "직접 선택" else draw_topic(playable)
+    )
     side = st.radio("내 팀", ["PRO", "CON"], format_func={"PRO": "찬성", "CON": "반대"}.get, horizontal=True)
     seat = st.radio("내 자리", [1, 2, 3], format_func=lambda n: f"{n}번 토론자", horizontal=True)
     actions = st.columns(2)
-    if actions[0].button("토론 시작", type="primary"):
-        r = setup_debate(SetupRequest(topic_id=topic["topic_id"], user_side=side, user_seat=seat), store=store(), now=now())
+    if actions[0].button("토론 시작", type="primary", disabled=topic is None) and topic is not None:
+        generated = topic["topic_id"] == GENERATED_TOPIC_ID
+        request = SetupRequest(topic_id=topic["topic_id"], user_side=side, user_seat=seat)
+        r = setup_debate(request, store=store(), now=now(), topics=[topic] if generated else None)
         if r.status == "error":
             fail(r)
         st.session_state["debate_id"] = r.data.debate_id
+        if generated:
+            st.session_state.pop("generated_topic", None)
         st.rerun()
-    if actions[1].button("준비 자료 보기", icon=":material/article:"):
+    if actions[1].button("준비 자료 보기", icon=":material/article:", disabled=topic is None) and topic is not None:
         show_preparation(topic)
 
 

@@ -6,6 +6,7 @@ from solo_debate.contracts import SetupRequest
 from solo_debate.llm import FakeAdapter
 from solo_debate.nodes.n11_validate_judgment import FEEDBACK
 from solo_debate.store import load_topics
+from solo_debate import topic_generator
 from solo_debate.workflows import t02_turn_cycle as t02
 from solo_debate.workflows.t01_setup import setup_debate
 from test_n12_to_n15 import PAYLOAD
@@ -87,8 +88,30 @@ def test_team_memo_panel_shows_own_team_and_saves_user_note(store, now):
 
 def test_preparation_opens_before_starting_without_llm_call(store):
     at = app(store, []).run()
-    at.radio[0].set_value(next(t for t in load_topics() if t["topic_id"] == 2)).run()
+    at.radio[1].set_value(next(t for t in load_topics() if t["topic_id"] == 2)).run()
     next(b for b in at.button if b.label == "준비 자료 보기").click().run()
     assert not at.exception
     assert "창구 축소와 무인화" in " ".join(m.value for m in at.markdown)
     assert "debate_id" not in at.session_state and at.session_state["llm"].calls == []
+
+
+def test_gemini_draw_reuses_the_preview_in_the_debate(store, monkeypatch):
+    monkeypatch.setattr(topic_generator, "choice", lambda topics: topics[0])
+    pack = topic_generator.load_research_topics()[0]
+    draft = {"motion": "신입 상담원에게 AI 보조 기능을 먼저 제공해야 하는가?",
+             "questions": ["숙련도별로 어떤 지표를 비교할까?", "사람에게 넘길 문의는 어떻게 정할까?"]}
+    at = app(store, [json.dumps(draft), SPEECH]).run()
+    at.radio[0].set_value("Gemini 랜덤").run()
+    next(b for b in at.button if b.label == "랜덤 주제 뽑기").click().run()
+    assert not at.exception and "debate_id" not in at.session_state
+    assert len(at.session_state["llm"].calls) == 1
+    rendered = " ".join(m.value for m in at.markdown)
+    assert pack["brief"]["background"] in rendered
+    assert pack["brief"]["sources"][0]["url"] in rendered
+    at.radio[1].set_value("CON").run()
+    next(b for b in at.button if b.label == "토론 시작").click().run()
+    assert not at.exception and not at.error
+    session = store.load(at.session_state["debate_id"])
+    assert session.motion == draft["motion"]
+    assert session.topic_snapshot["brief"]["sources"] == pack["brief"]["sources"]
+    assert pack["evidence"]["PRO"][0]["body"] in at.session_state["llm"].calls[-1]["user"]
