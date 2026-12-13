@@ -60,7 +60,11 @@ uv sync
 
 ### 2. Gemini API 키 설정
 
-[Google AI Studio](https://aistudio.google.com/)에서 키를 발급받고, 저장소 루트에 `.env` 파일을 만듭니다. 이 파일은 커밋되지 않습니다.
+[Google AI Studio](https://aistudio.google.com/)에서 키를 발급받고, 예시 파일을 복사해 `.env`를 만든 뒤 `GEMINI_API_KEY`에 키를 넣습니다. `.env`는 커밋되지 않습니다.
+
+```bash
+cp .env.example .env
+```
 
 ```
 GEMINI_API_KEY=발급받은_키
@@ -76,6 +80,19 @@ uv run --env-file .env streamlit run app.py
 ```
 
 브라우저에서 열리는 화면에서 바로 토론을 시작할 수 있습니다.
+
+### 웹에 배포하기 (Streamlit Community Cloud)
+
+1. 이 저장소를 내 GitHub로 fork합니다.
+2. [share.streamlit.io](https://share.streamlit.io)에서 저장소, 브랜치 `main`, 파일 `app.py`를 고릅니다. 의존성은 `requirements.txt`로 설치됩니다.
+3. Advanced settings에서 Python 3.13을 고르고, Secrets에 키를 넣습니다.
+
+   ```toml
+   GEMINI_API_KEY = "발급받은_키"
+   GEMINI_MODEL = "gemini-3.5-flash-lite"
+   ```
+
+공개 앱은 접속한 누구나 내 키로 Gemini를 호출합니다(한 판에 약 9회). 비공개로 두고 볼 사람의 이메일만 허용하거나, 키에 사용량 상한을 걸어 두세요. 토론 기록은 서버 디스크에 저장되므로 앱이 다시 시작되면 사라집니다.
 
 ## Claude Desktop에서 토론하기 (MCP)
 
@@ -158,6 +175,6 @@ tests/                  테스트 (uv run pytest, 실제 API 호출 없음)
 
 ## 앞으로
 
-- 남은 주제 3개 열기, 4:4 토론 선택
+- 남은 주제 열기, 4:4 토론 선택
 - 내 토론 기록과 점수 변화 모아 보기
 - 3D 그래픽 기반의 게임형 토론장
