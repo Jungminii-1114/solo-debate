@@ -53,7 +53,7 @@ def test_request_parsing_and_prompt(store, now):
     llm = FakeAdapter([json.dumps(payload())])
     r = request_judgment(tr, RUBRIC, motion="m", user_seat_id=None, llm=llm, fix_errors=["CON.delivery out of range"])
     assert r.data.is_fix_attempt and "CON.delivery out of range" in llm.calls[0]["user"]
-    assert "발언0" not in llm.calls[0]["user"] and llm.calls[0]["json_mode"]
+    assert "발언0" not in llm.calls[0]["user"] and llm.calls[0]["json_mode"] and llm.calls[0]["temperature"] == 0
     assert request_judgment(tr[:1], RUBRIC, motion="m", user_seat_id=None, llm=llm).error_code == "EMPTY_TRANSCRIPT"
 
 

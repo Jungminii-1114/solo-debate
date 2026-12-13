@@ -46,7 +46,7 @@ def request_judgment(transcript: list[TranscriptEntry], rubric: JudgeRubric, *, 
     system, user = build_judge_prompt(transcript, rubric, motion=motion, user_seat_id=user_seat_id,
                                       fix_errors=fix_errors)
     try:
-        reply = llm.complete(system, user, json_mode=True)
+        reply = llm.complete(system, user, json_mode=True, temperature=0)  # same transcript -> same verdict
     except LLMError as e:
         return NodeResult.fail("call_llm", e.code, retryable=e.code in RETRYABLE)
     diags = {"call_llm": StepDiagnostic(status="success", latency_ms=reply.latency_ms, count=reply.attempts)}

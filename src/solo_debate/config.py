@@ -8,6 +8,8 @@ from pathlib import Path
 SPEECH_MAX_CHARS = 500
 USER_TURN_SECONDS = 120
 USER_TURN_GRACE_SECONDS = 5
+INTERJECT_MAX_CHARS = 200
+INTERJECT_LIMIT = 2  # per debate
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 DATA_DIR = PACKAGE_DIR / "data"

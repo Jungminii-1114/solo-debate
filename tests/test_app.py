@@ -2,26 +2,60 @@ import json
 
 from streamlit.testing.v1 import AppTest
 
+from solo_debate.contracts import SetupRequest
 from solo_debate.llm import FakeAdapter
 from solo_debate.nodes.n11_validate_judgment import FEEDBACK
+from solo_debate.workflows import t02_turn_cycle as t02
+from solo_debate.workflows.t01_setup import setup_debate
 from test_n12_to_n15 import PAYLOAD
 
 SPEECH = "발언입니다.\n---MEMO---\n팀 비밀"
+JUDGED = json.dumps({**PAYLOAD, "user_feedback": {k: "좋았다" for k in FEEDBACK}})
+
+
+def app(store, replies):
+    at = AppTest.from_file("../app.py", default_timeout=30)
+    at.session_state["store"] = store
+    at.session_state["llm"] = FakeAdapter(replies)
+    at.session_state["pace_s"] = 0  # no reading pause in tests
+    return at
 
 
 def test_play_one_debate_as_pro1(store):
-    judged = {**PAYLOAD, "user_feedback": {k: "좋았다" for k in FEEDBACK}}
-    at = AppTest.from_file("../app.py", default_timeout=30)
-    at.session_state["store"] = store
-    at.session_state["llm"] = FakeAdapter([SPEECH] * 6 + [json.dumps(judged)])
+    at = app(store, [SPEECH] * 6 + [JUDGED])
     at.run()
-    at.button[0].click().run()  # 토론 시작 (topic 1, PRO, seat 1)
-    for stage in ("입론", "최종 발언"):  # PRO-1 speaks twice; AI turns run between
-        assert stage in at.info[0].value
+    at.button[0].click().run()  # 토론 시작 (topic 1, PRO, seat 1); AI turns then run until my turn
+    spoken = []
+    for _ in range(5):  # PRO-1 (me) speaks twice
+        if at.header:
+            break
+        spoken.append(at.info[0].value)
         at.text_area[0].input("현금 없는 사회는 편리합니다.")
-        at.button[0].click().run()
+        at.button(key="FormSubmitter:speech-발언 제출").click().run()
+    assert len(spoken) == 2 and "입론" in spoken[0] and "최종 발언" in spoken[1]
     assert not at.exception and not at.error
     assert at.header[0].value.startswith("판정")
     text = " ".join(m.value for m in at.markdown)
     assert "팀 비밀" not in text and "나에게 주는 피드백" in " ".join(s.value for s in at.subheader)
     assert at.session_state["llm"].replies == []
+
+
+def test_interjection_form(store, now):
+    did = setup_debate(SetupRequest(topic_id=1, user_seat=2, seed=1), store=store, now=now).data.debate_id
+    pre = FakeAdapter([SPEECH] * 3)
+    for _ in range(3):  # MOD, PRO-1, CON-1 -> my turn
+        t02.run_agent_turn(did, llm=pre, store=store, now=now)
+    t02.submit_user_turn(did, "PRO-2", "제 반론입니다.", llm=pre, store=store, now=now)
+    t02.run_agent_turn(did, llm=pre, store=store, now=now)  # CON-2 -> window open
+    at = app(store, [SPEECH] * 4 + [JUDGED])
+    at.session_state["debate_id"] = did
+    at.session_state["interjecting"] = True
+    at.run()
+    assert "남은 횟수 2회" in at.text_area[0].label
+    at.text_area[0].input("그 수치는 출처가 없습니다.")
+    at.button(key="FormSubmitter:interject-끼어들기 제출").click().run()
+    assert not at.exception
+    entries = store.load(did).transcript
+    cut_in = [e for e in entries if e.stage == "interjection"]
+    assert len(cut_in) == 1 and cut_in[0].seat == "PRO-2"
+    assert entries.index(cut_in[0]) == 5  # right after CON-2, before PRO-3

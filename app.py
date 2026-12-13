@@ -5,18 +5,20 @@
 
 from __future__ import annotations
 
+import time
 from datetime import datetime, timedelta, timezone
 
 import streamlit as st
 
-from solo_debate.config import USER_TURN_GRACE_SECONDS
+from solo_debate.config import INTERJECT_MAX_CHARS, USER_TURN_GRACE_SECONDS
 from solo_debate.contracts import SetupRequest
 from solo_debate.llm import GeminiAdapter, LLMError
 from solo_debate.nodes.n03_resolve_next_turn import resolve_next_turn
+from solo_debate.nodes.n07_accept_user_speech import interjection_open, interjections_left
 from solo_debate.order import STAGE_LABELS
 from solo_debate.store import DebateStore, load_topics
 from solo_debate.workflows.t01_setup import setup_debate
-from solo_debate.workflows.t02_turn_cycle import run_agent_turn, submit_user_turn
+from solo_debate.workflows.t02_turn_cycle import run_agent_turn, submit_interjection, submit_user_turn
 from solo_debate.workflows.t03_judging import judge
 
 RUBRIC_LABELS = {"logic": "논리", "evidence": "근거", "rebuttal": "반박", "delivery": "전달"}
@@ -110,16 +112,8 @@ def debate(debate_id: str) -> None:
 
     nt = resolve_next_turn(session, now()).data
     try:
-        while nt.kind == "agent_turn":  # consecutive AI turns run in one script pass
-            with st.chat_message("assistant"):
-                st.markdown(f"**{speaker(session, nt.slot.seat)} — {STAGE_LABELS[nt.slot.stage]}**")
-                box, buf = st.empty(), []
-                r = run_agent_turn(debate_id, llm=llm(), store=store(), now=now(),
-                                   on_token=lambda t: (buf.append(t), box.write("".join(buf))))
-                if r.status == "error":
-                    fail(r)
-                box.write(r.data.entry.text)  # final text: memo removed, cut at 500 chars
-            nt = r.data.next_turn
+        if nt.kind == "agent_turn":
+            agent_turn(debate_id, session, nt)
         if nt.kind == "judge_ready":
             with st.spinner("사회자가 판정 중입니다..."):
                 r = judge(debate_id, llm=llm(), store=store(), now=now())
@@ -134,6 +128,60 @@ def debate(debate_id: str) -> None:
         user_turn(debate_id, nt)
     elif session.judgment:
         show_judgment(session)
+
+
+def pace_seconds(session) -> float:
+    """Reading time before the next AI speech: about 30 chars/s, 5-15 s."""
+    if "pace_s" in st.session_state:  # tests set 0
+        return st.session_state["pace_s"]
+    if not session.transcript:
+        return 0
+    return min(15.0, max(5.0, session.transcript[-1].final_char_count / 30))
+
+
+def agent_turn(debate_id: str, session, nt) -> None:
+    """Next AI speech starts by itself after a reading pause. The player may skip the pause or cut in."""
+    nxt = f"{speaker(session, nt.slot.seat)} — {STAGE_LABELS[nt.slot.stage]}"
+    can_cut_in = interjection_open(session, nt) is None
+    left = interjections_left(session)
+
+    if st.session_state.get("interjecting") and can_cut_in:
+        with st.form("interject", clear_on_submit=True):
+            text = st.text_area(f"끼어들기 (200자 이하, 이번 판 남은 횟수 {left}회)", max_chars=INTERJECT_MAX_CHARS)
+            c1, c2 = st.columns(2)
+            sent = c1.form_submit_button("끼어들기 제출", type="primary")
+            cancel = c2.form_submit_button("취소")
+        if sent or cancel:
+            st.session_state["interjecting"] = False
+            if sent:
+                r = submit_interjection(debate_id, text, store=store(), now=now())
+                if r.status == "error":
+                    fail(r)
+            st.rerun()
+        return  # the debate waits while the player writes
+    st.session_state["interjecting"] = False
+
+    c1, c2 = st.columns(2)
+    skip = c1.button(f"바로 다음: {nxt}")
+    if can_cut_in and c2.button(f"끼어들기 (남은 {left}회)", type="primary"):
+        st.session_state["interjecting"] = True
+        st.rerun()
+    if not skip:
+        wait = pace_seconds(session)
+        bar = st.progress(0.0, text=f"곧 다음 발언: {nxt}")
+        steps = int(wait * 2)
+        for i in range(steps):  # a click above interrupts this run and Streamlit reruns the script
+            time.sleep(0.5)
+            bar.progress((i + 1) / steps, text=f"곧 다음 발언: {nxt}")
+
+    with st.chat_message("assistant"):
+        st.markdown(f"**{nxt}**")
+        box, buf = st.empty(), []
+        r = run_agent_turn(debate_id, llm=llm(), store=store(), now=now(),
+                           on_token=lambda t: (buf.append(t), box.write("".join(buf))))
+        if r.status == "error":
+            fail(r)
+    st.rerun()
 
 
 def user_turn(debate_id: str, nt) -> None:

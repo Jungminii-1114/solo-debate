@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 T = TypeVar("T")
 
 Team = Literal["PRO", "CON"]
-Stage = Literal["opening", "constructive", "rebuttal", "rerebuttal", "closing", "judgment"]
+Stage = Literal["opening", "constructive", "rebuttal", "rerebuttal", "closing", "judgment", "interjection"]
 Trait = Literal["logic", "case", "value", "attack"]
 Mode = Literal["interactive", "auto"]
 

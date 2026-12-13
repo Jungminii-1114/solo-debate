@@ -89,3 +89,27 @@ def test_stale_turn(store, now):
     assert commit_turn(s, chk, expected_index=1, now=now, store=store).status == "success"
     assert commit_turn(s, chk, expected_index=1, now=now, store=store).error_code == "STALE_STATE"
     assert commit_turn(s, chk, expected_index=5, now=now, store=store).error_code == "STALE_TURN"
+
+
+def test_interjection_window_and_limits(store, now):
+    did = new(store, now, user_seat=2)  # me = PRO-2
+    llm = FakeAdapter([REPLY] * 6)
+    t02.run_agent_turn(did, llm=llm, store=store, now=now)  # MOD opening
+    t02.run_agent_turn(did, llm=llm, store=store, now=now)  # PRO-1 (my team)
+    assert t02.submit_interjection(did, "잠깐", store=store, now=now).error_code == "NOT_AFTER_OPPONENT"
+    t02.run_agent_turn(did, llm=llm, store=store, now=now)  # CON-1, next is my turn
+    assert t02.submit_interjection(did, "잠깐", store=store, now=now).error_code == "NOT_INTERJECT_TIME"
+    t02.submit_user_turn(did, "PRO-2", "제 반론입니다.", llm=llm, store=store, now=now)
+    t02.run_agent_turn(did, llm=llm, store=store, now=now)  # CON-2, next PRO-3 (AI): window open
+    assert t02.submit_interjection(did, "가" * 201, store=store, now=now).error_code == "TOO_LONG"
+    r = t02.submit_interjection(did, "그 수치는 출처가 없습니다.", store=store, now=now)
+    assert r.status == "success" and r.data.stage == "interjection" and r.data.seat == "PRO-2"
+    s = store.load(did)
+    assert s.cursor == 5 and s.transcript[-1].index == 4  # order untouched; tied to CON-2's speech
+    assert t02.submit_interjection(did, "한 번 더", store=store, now=now).error_code == "NOT_AFTER_OPPONENT"
+    t02.run_agent_turn(did, llm=llm, store=store, now=now)  # PRO-3 sees the interjection
+    assert "그 수치는 출처가 없습니다." in llm.calls[-1]["user"]
+    t02.run_agent_turn(did, llm=llm, store=store, now=now)  # CON-3, next CON-1 closing (AI)
+    assert t02.submit_interjection(did, "두 번째", store=store, now=now).status == "success"
+    t02.run_agent_turn(did, llm=llm, store=store, now=now)  # CON-1 closing, next PRO-1 closing (AI)
+    assert t02.submit_interjection(did, "세 번째", store=store, now=now).error_code == "INTERJECT_LIMIT"

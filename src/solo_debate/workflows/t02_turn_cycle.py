@@ -6,14 +6,14 @@ from datetime import datetime
 from typing import Callable
 
 from ..config import DATA_DIR
-from ..contracts import CheckedSpeech, DebateSession, NodeResult, StepDiagnostic, TurnResult
+from ..contracts import CheckedSpeech, DebateSession, NodeResult, StepDiagnostic, TranscriptEntry, TurnResult
 from ..nodes.n03_resolve_next_turn import resolve_next_turn
 from ..nodes.n04_build_turn_context import build_turn_context
 from ..nodes.n05_generate_speech import generate_speech, load_fallback
 from ..nodes.n06_enforce_speech_rules import enforce_speech_rules
-from ..nodes.n07_accept_user_speech import accept_user_speech
+from ..nodes.n07_accept_user_speech import accept_interjection, accept_user_speech
 from ..nodes.n08_commit_turn import commit_turn
-from ..store import DebateStore, load_personas, load_topics
+from ..store import DebateStore, StoreError, load_personas, load_topics
 from .t01_setup import _summary
 
 
@@ -125,3 +125,22 @@ def submit_user_turn(debate_id: str, seat: str, text: str, *, llm, store: Debate
                     proxy_by=speaker, timed_out=True)
     return _finish(store, debate_id, r, diags, now, outcome="timed_out",
                    timed_out=True, truncated=truncated, fallback_used=fb)
+
+
+def submit_interjection(debate_id: str, text: str, *, store: DebateStore, now: datetime) -> NodeResult[TranscriptEntry]:
+    """User cuts in after an opposing speech. Adds a transcript entry; order and cursor stay as they are."""
+    session, nt, err = _load(store, debate_id, now)
+    if err:
+        return err
+    acc = accept_interjection(session, nt, text, now, load_terms())
+    if acc.status == "error":
+        return acc
+    new = session.model_copy(deep=True)
+    new.transcript.append(acc.data)
+    new.version += 1
+    try:
+        store.save(new, expected_version=session.version)
+    except StoreError as e:
+        return NodeResult.fail("persist", e.code, retryable=e.code == "STORE_WRITE_FAILED")
+    store.append_event(debate_id, "interjection", index=acc.data.index, seat=acc.data.seat)
+    return NodeResult(status="success", diagnostics=acc.diagnostics, data=acc.data)

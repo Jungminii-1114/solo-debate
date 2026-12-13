@@ -15,7 +15,7 @@ from solo_debate.llm import GeminiAdapter, LLMError
 from solo_debate.nodes.n03_resolve_next_turn import resolve_next_turn
 from solo_debate.store import DebateStore, load_topics
 from solo_debate.workflows.t01_setup import setup_debate
-from solo_debate.workflows.t02_turn_cycle import run_agent_turn as t02_agent, submit_user_turn
+from solo_debate.workflows.t02_turn_cycle import run_agent_turn as t02_agent, submit_interjection, submit_user_turn
 from solo_debate.workflows.t03_judging import judge
 
 mcp = MCPServer("debate-arena", instructions=(
@@ -107,6 +107,15 @@ def submit_speech(debate_id: str, seat: str, text: str) -> dict:
     if t.timed_out:
         out["proxy_text"] = t.entry.text
     return out
+
+
+@mcp.tool()
+def interject(debate_id: str, text: str) -> dict:
+    """상대 팀 AI 발언 직후, 다음 AI 발언 전에만 끼어든다 (200자 이하, 한 판에 2번). 발언 순서는 바뀌지 않는다."""
+    r = submit_interjection(debate_id, text, store=store, now=_now())
+    if r.status == "error":
+        return _fail(r)
+    return {"ok": True, "seat": r.data.seat, "text": r.data.text}
 
 
 @mcp.tool()

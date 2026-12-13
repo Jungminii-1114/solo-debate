@@ -40,4 +40,5 @@ STAGE_LABELS = {
     "rerebuttal": "재반론",
     "closing": "최종 발언",
     "judgment": "판정",
+    "interjection": "끼어들기",
 }

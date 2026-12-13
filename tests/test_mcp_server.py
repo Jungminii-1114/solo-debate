@@ -14,7 +14,7 @@ def _use(store, replies):
 
 def test_tools_registered():
     names = {t.name for t in asyncio.run(srv.mcp.list_tools())}
-    assert names == {"create_debate", "get_state", "run_agent_turn", "submit_speech", "get_evidence", "judge_debate"}
+    assert names == {"create_debate", "get_state", "run_agent_turn", "submit_speech", "get_evidence", "judge_debate", "interject"}
 
 
 def test_ai_only_debate_to_judgment(store):
@@ -42,6 +42,7 @@ def test_user_turn_and_errors(store):
     assert srv.submit_speech(did, "PRO-1", "가" * 501)["ok"] is False
     s = srv.submit_speech(did, "PRO-1", "현금 없는 사회는 편리합니다.")
     assert s["ok"] and s["accepted"] and s["next_turn"]["kind"] == "agent_turn"
+    assert srv.interject(did, "잠깐")["error_code"] == "NOT_AFTER_OPPONENT"
     assert srv.get_state("dbt_none")["error_code"] == "DEBATE_NOT_FOUND"
     assert srv.create_debate(topic_id=2)["ok"] is False
     assert srv.get_evidence(1, "XX")["ok"] is False and srv.get_evidence(1, "PRO")["ok"]
