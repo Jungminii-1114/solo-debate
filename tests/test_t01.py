@@ -2,7 +2,7 @@ import json
 import re
 
 from solo_debate.contracts import SetupRequest
-from solo_debate.store import StoreError
+from solo_debate.store import StoreError, load_topics
 from solo_debate.workflows.t01_setup import setup_debate
 
 
@@ -24,7 +24,8 @@ def test_4v4_and_auto(store, now):
 
 
 def test_rejects_unplayable_without_writing(store, now):
-    r = setup_debate(SetupRequest(topic_id=3), store=store, now=now)
+    closed = [{**load_topics()[0], "topic_id": 9, "playable": False}]
+    r = setup_debate(SetupRequest(topic_id=9), store=store, now=now, topics=closed)
     assert r.status == "error" and r.error_code == "TOPIC_NOT_PLAYABLE"
     assert not store.root.exists() or not any(store.root.iterdir())
 

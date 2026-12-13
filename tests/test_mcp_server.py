@@ -44,7 +44,7 @@ def test_user_turn_and_errors(store):
     assert s["ok"] and s["accepted"] and s["next_turn"]["kind"] == "agent_turn"
     assert srv.interject(did, "잠깐")["error_code"] == "NOT_AFTER_OPPONENT"
     assert srv.get_state("dbt_none")["error_code"] == "DEBATE_NOT_FOUND"
-    assert srv.create_debate(topic_id=3)["ok"] is False
+    assert srv.create_debate(topic_id=99)["ok"] is False
     assert srv.get_evidence(1, "XX")["ok"] is False and srv.get_evidence(1, "PRO")["ok"]
 
 

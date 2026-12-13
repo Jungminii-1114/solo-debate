@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import math
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -222,6 +223,10 @@ def debate(debate_id: str) -> None:
         del st.session_state["debate_id"]
         st.rerun()
     ui.stage_banner(session.motion, session.roster)
+    if "pace_mode" not in st.session_state:
+        st.session_state["pace_mode"] = "보통"
+    # Rendered on every debate run so Streamlit keeps the widget value across user turns.
+    st.radio("AI 발언 사이 읽는 시간", list(PACE), key="pace_mode", horizontal=True)
     for e in session.transcript:
         show_entry(session, e)
 
@@ -248,6 +253,22 @@ def debate(debate_id: str) -> None:
         show_judgment(session)
 
 
+INTERJECT_SECONDS = 60  # the debate is paused while the cut-in form is open, so it closes by itself
+
+
+@st.fragment(run_every=1)
+def countdown(label: str, deadline: datetime, *, grace: float = 0, on_expire=None) -> None:
+    """Live remaining time. Reruns only itself every second; once past deadline+grace it reruns the page once."""
+    left = (deadline - now()).total_seconds()
+    (st.warning if left <= 10 else st.info)(f"{label} · 남은 시간 {max(0, math.ceil(left))}초")
+    tag = f"{label}@{deadline.isoformat()}"
+    if left < -grace and st.session_state.get("expired") != tag:
+        st.session_state["expired"] = tag
+        if on_expire:
+            on_expire()
+        st.rerun(scope="app")
+
+
 def pace_seconds(session) -> float | None:
     """Reading time before the next AI speech: about 30 chars/s, 5-15 s, scaled by the chosen pace.
     None means the player advances by hand."""
@@ -267,7 +288,9 @@ def agent_turn(debate_id: str, session, nt) -> None:
     can_cut_in = interjection_open(session, nt) is None
     left = interjections_left(session)
 
-    if st.session_state.get("interjecting") and can_cut_in:
+    until = st.session_state.get("interject_until")
+    if st.session_state.get("interjecting") and can_cut_in and until and now() < until:
+        countdown("끼어들기 입력", until, on_expire=lambda: st.session_state.update(interjecting=False))
         with st.form("interject", clear_on_submit=True):
             text = st.text_area(f"끼어들기 ({INTERJECT_MAX_CHARS}자 이하, 이번 판 남은 횟수 {left}회)", max_chars=INTERJECT_MAX_CHARS)
             c1, c2 = st.columns(2)
@@ -288,6 +311,7 @@ def agent_turn(debate_id: str, session, nt) -> None:
     skip = c1.button(f"{'다음 발언' if manual else '바로 다음'}: {nxt}", type="primary" if manual else "secondary")
     if can_cut_in and c2.button(f"끼어들기 (남은 {left}회)", type="primary"):
         st.session_state["interjecting"] = True
+        st.session_state["interject_until"] = now() + timedelta(seconds=INTERJECT_SECONDS)
         st.rerun()
     if not skip and manual:
         return  # waits for the button
@@ -315,7 +339,7 @@ def agent_turn(debate_id: str, session, nt) -> None:
 
 
 def user_turn(debate_id: str, nt) -> None:
-    st.info(f"내 차례: {STAGE_LABELS[nt.slot.stage]} · 남은 시간 {nt.seconds_left}초 (500자 이하, 새로고침하면 갱신)")
+    countdown(f"내 차례: {STAGE_LABELS[nt.slot.stage]} (500자 이하)", nt.deadline_at, grace=USER_TURN_GRACE_SECONDS)
     with st.form("speech", clear_on_submit=True):
         text = st.text_area("발언", max_chars=500, height=160)
         sent = st.form_submit_button("발언 제출", type="primary")

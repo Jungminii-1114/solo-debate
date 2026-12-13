@@ -17,7 +17,8 @@ def test_auto_mode():
 
 
 def test_not_playable_and_missing_topic():
-    assert validate_setup(SetupRequest(topic_id=3), TOPICS).error_code == "TOPIC_NOT_PLAYABLE"
+    closed = [{**TOPICS[0], "topic_id": 9, "playable": False}]
+    assert validate_setup(SetupRequest(topic_id=9), closed).error_code == "TOPIC_NOT_PLAYABLE"
     assert validate_setup(SetupRequest(topic_id=99), TOPICS).error_code == "TOPIC_NOT_FOUND"
 
 
@@ -39,3 +40,9 @@ def test_rule_ranges():
     assert ok.status == "success" and ok.data.user_turn_seconds == 300 and ok.data.interject_limit == 0
     assert validate_setup(SetupRequest(topic_id=1, user_turn_seconds=10), TOPICS).error_code == "INVALID_TURN_SECONDS"
     assert validate_setup(SetupRequest(topic_id=1, interject_limit=4), TOPICS).error_code == "INVALID_INTERJECT_LIMIT"
+
+
+def test_all_preset_topics_playable_with_cards():
+    for t in TOPICS:
+        assert validate_setup(SetupRequest(topic_id=t["topic_id"]), TOPICS).status == "success"
+        assert t["evidence"]["PRO"] and t["evidence"]["CON"]

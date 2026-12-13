@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timedelta, timezone
 
 from streamlit.testing.v1 import AppTest
 
@@ -52,8 +53,10 @@ def test_interjection_form(store, now):
     at = app(store, [SPEECH] * 4 + [JUDGED])
     at.session_state["debate_id"] = did
     at.session_state["interjecting"] = True
+    at.session_state["interject_until"] = datetime.now(timezone.utc) + timedelta(seconds=60)
     at.run()
     assert "남은 횟수 2회" in at.text_area[0].label
+    assert "끼어들기 입력" in at.info[0].value
     at.text_area[0].input("그 수치는 출처가 없습니다.")
     at.button(key="FormSubmitter:interject-끼어들기 제출").click().run()
     assert not at.exception
@@ -133,3 +136,19 @@ def test_settings_reach_the_debate(store):
     s = store.load(at.session_state["debate_id"])
     assert (s.team_size, s.user_seat_id, s.user_turn_seconds, s.interject_limit) == (4, "PRO-4", 240, 0)
     assert at.session_state["pace_mode"] == "느리게"
+
+
+def test_interjection_form_closes_after_its_time(store, now):
+    did = setup_debate(SetupRequest(topic_id=1, user_seat=2, seed=1), store=store, now=now).data.debate_id
+    pre = FakeAdapter([SPEECH] * 3)
+    for _ in range(3):
+        t02.run_agent_turn(did, llm=pre, store=store, now=now)
+    t02.submit_user_turn(did, "PRO-2", "제 반론입니다.", llm=pre, store=store, now=now)
+    t02.run_agent_turn(did, llm=pre, store=store, now=now)  # CON-2 -> window open
+    at = app(store, [SPEECH] * 4 + [JUDGED])
+    at.session_state["debate_id"] = did
+    at.session_state["interjecting"] = True
+    at.session_state["interject_until"] = datetime.now(timezone.utc) - timedelta(seconds=1)
+    at.run()
+    assert not at.exception and not at.session_state["interjecting"]
+    assert not [e for e in store.load(did).transcript if e.stage == "interjection"]  # debate moved on without it
