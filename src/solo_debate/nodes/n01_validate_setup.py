@@ -71,4 +71,5 @@ def validate_setup(req: SetupRequest, topics: list[dict]) -> NodeResult[Validate
         seed=req.seed,
         user_turn_seconds=req.user_turn_seconds,
         interject_limit=req.interject_limit,
+        owner=req.owner,
     ))

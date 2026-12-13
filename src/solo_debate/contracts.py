@@ -72,6 +72,7 @@ class SetupRequest(BaseModel):
     seed: int | None = None
     user_turn_seconds: int = USER_TURN_SECONDS
     interject_limit: int = INTERJECT_LIMIT
+    owner: str | None = None  # signed-in player's email; None for anonymous and MCP debates
 
 
 class ValidatedSetup(BaseModel):
@@ -86,6 +87,7 @@ class ValidatedSetup(BaseModel):
     seed: int | None
     user_turn_seconds: int = USER_TURN_SECONDS
     interject_limit: int = INTERJECT_LIMIT
+    owner: str | None = None
 
 
 class SeatAssignment(BaseModel):
@@ -172,6 +174,7 @@ class DebateSession(BaseModel):
     # Defaults keep snapshots saved before per-debate settings loadable.
     user_turn_seconds: int = USER_TURN_SECONDS
     interject_limit: int = INTERJECT_LIMIT
+    owner: str | None = None
     judgment: dict | None = None  # Judgment.model_dump(mode="json"), set by T-03
 
 

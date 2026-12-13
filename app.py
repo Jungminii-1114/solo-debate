@@ -8,6 +8,8 @@ from __future__ import annotations
 import math
 import time
 from datetime import datetime, timedelta, timezone
+from urllib.parse import urlparse
+from zoneinfo import ZoneInfo
 
 import streamlit as st
 
@@ -19,13 +21,15 @@ from solo_debate.llm import GeminiAdapter, LLMError
 from solo_debate.nodes.n03_resolve_next_turn import resolve_next_turn
 from solo_debate.nodes.n07_accept_user_speech import interjection_open, interjections_left
 from solo_debate.order import STAGE_LABELS
-from solo_debate.store import DebateStore, load_topics
+from solo_debate.history import history_rows, summary, unfinished
+from solo_debate.store import DebateStore, load_topics, make_store
 from solo_debate.topic_generator import generate_topic
 from solo_debate.workflows.t01_setup import setup_debate
 from solo_debate.workflows.t02_turn_cycle import run_agent_turn, submit_interjection, submit_team_memo, submit_user_turn
 from solo_debate.workflows.t03_judging import judge
 
 RUBRIC_LABELS = {"logic": "논리", "evidence": "근거", "rebuttal": "반박", "delivery": "전달"}
+KST = ZoneInfo("Asia/Seoul")
 FEEDBACK_LABELS = {"strength": "잘한 점", "improvement": "고칠 점", "try_sentence": "다음 토론에서 써 볼 문장"}
 
 
@@ -33,10 +37,48 @@ def now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+@st.cache_resource
+def shared_store():
+    return make_store()  # Postgres if DATABASE_URL is set, else runs/ files
+
+
 def store() -> DebateStore:
     if "store" not in st.session_state:  # tests put a tmp store here
-        st.session_state["store"] = DebateStore()
+        st.session_state["store"] = shared_store()
     return st.session_state["store"]
+
+
+def auth_enabled() -> bool:
+    try:
+        return "auth" in st.secrets
+    except Exception:  # no secrets file (local run)
+        return False
+
+
+def owner() -> str | None:
+    """Whose records these are: the Google account when login is configured, else one local player."""
+    if "owner" in st.session_state:  # tests set this
+        return st.session_state["owner"]
+    if auth_enabled():
+        return st.user.email if st.user.is_logged_in else None
+    # Without login, only a local run gets one shared history; a public deployment would mix strangers' records.
+    host = urlparse(st.context.url or "").hostname
+    return "local" if host in ("localhost", "127.0.0.1", None) else None
+
+
+def account_bar() -> None:
+    c1, c2 = st.columns([3, 1])
+    me = owner()
+    if auth_enabled():
+        if me:
+            c1.caption(f"로그인: {me}")
+            c2.button("로그아웃", on_click=st.logout)
+        else:
+            c1.caption("로그인하면 토론 기록과 점수 변화가 저장됩니다.")
+            c2.button("Google 로그인", on_click=st.login, type="primary")
+    if me and st.button("내 기록 보기", icon=":material/insights:"):
+        st.session_state["view"] = "history"
+        st.rerun()
 
 
 def llm():
@@ -109,6 +151,7 @@ def landing() -> None:
     topics = load_topics()
     playable = [t for t in topics if t["playable"]]
     ui.hero([t["title"] for t in topics if not t["playable"]])
+    account_bar()
     mode = st.radio("주제 방식", ("직접 선택", "Gemini 랜덤"), horizontal=True)
     topic = (
         st.radio("주제", playable, format_func=lambda t: t["motion"])
@@ -122,7 +165,7 @@ def landing() -> None:
     if actions[0].button("토론 시작", type="primary", disabled=topic is None) and topic is not None:
         generated = topic["topic_id"] == GENERATED_TOPIC_ID
         request = SetupRequest(topic_id=topic["topic_id"], team_size=size, user_side=side, user_seat=seat,
-                               user_turn_seconds=rules["seconds"], interject_limit=rules["interjects"])
+                               user_turn_seconds=rules["seconds"], interject_limit=rules["interjects"], owner=owner())
         st.session_state["pace_mode"] = rules["pace"]
         r = setup_debate(request, store=store(), now=now(), topics=[topic] if generated else None)
         if r.status == "error":
@@ -357,9 +400,48 @@ def user_turn(debate_id: str, nt) -> None:
         st.rerun()
 
 
+def history() -> None:
+    st.header("내 기록")
+    if st.button("← 돌아가기"):
+        st.session_state.pop("view", None)
+        st.rerun()
+    sessions = store().list_owned(owner())
+    for s in unfinished(sessions)[:5]:
+        if st.button(f"이어하기 · {s.created_at.astimezone(KST):%m/%d %H:%M} · {s.motion[:30]}", key=f"resume-{s.debate_id}"):
+            st.session_state.pop("view", None)
+            st.session_state["debate_id"] = s.debate_id
+            st.rerun()
+    rows = history_rows(sessions)
+    if not rows:
+        st.info("판정까지 끝난 토론이 아직 없습니다.")
+        return
+    sm = summary(rows)
+    c = st.columns(3)
+    c[0].metric("판정 완료", f"{sm['games']}판")
+    c[1].metric("승률", f"{sm['win_rate']:.0%}", f"{sm['wins']}승")
+    c[2].metric("우리 팀 평균 점수", f"{sm['avg_total']:.1f} / 20")
+    st.subheader("점수 변화")
+    games = list(range(1, len(rows) + 1))
+    st.line_chart({"판": games, **{RUBRIC_LABELS[k]: [r[k] for r in rows] for k in RUBRIC_LABELS}},
+                  x="판", x_label="판", y_label="우리 팀 항목 점수 (1~5)")
+    st.line_chart({"판": games, "우리 팀 합계": [r["my_total"] for r in rows], "상대 팀 합계": [r["opp_total"] for r in rows]},
+                  x="판", x_label="판", y_label="팀 합계 (4~20)")
+    st.subheader("판별 기록")
+    st.dataframe([{"날짜": f"{r['created_at'].astimezone(KST):%Y-%m-%d %H:%M}", "논제": r["motion"],
+                   "자리": r["seat"], "결과": r["result"], "점수": f"{r['my_total']} : {r['opp_total']}"}
+                  for r in reversed(rows)], hide_index=True)
+    last = rows[-1]["feedback"]
+    if last:
+        st.subheader("가장 최근 피드백")
+        for k, v in last.items():
+            st.markdown(f"- **{FEEDBACK_LABELS.get(k, k)}**: {v}")
+
+
 st.set_page_config(page_title="솔로 토론 아레나", page_icon="⚔️")
 ui.inject()
 if "debate_id" in st.session_state:
     debate(st.session_state["debate_id"])
+elif st.session_state.get("view") == "history" and owner():
+    history()
 else:
     landing()

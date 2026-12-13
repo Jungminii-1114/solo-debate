@@ -27,6 +27,7 @@
 | **내 속도로 진행** | 토론 설정에서 난이도(입문·표준·실전), 내 발언 시간(30~600초), 끼어들기 횟수, AI 발언 사이 읽는 시간(느리게·보통·빠르게·직접 넘기기), 3:3/4:4를 고를 수 있습니다. 읽는 시간은 토론 중에도 바꿀 수 있습니다. |
 | **공정한 판정** | 사회자는 논리·근거·반박·전달 4개 항목을 공개된 루브릭으로 채점합니다. 합계와 승패는 AI가 아니라 코드가 계산합니다. |
 | **나를 위한 피드백** | 잘한 점, 고칠 점, 다음 토론에서 써 볼 문장 하나를 받습니다. |
+| **내 기록과 점수 변화** | Google로 로그인하면 판정이 끝난 토론이 쌓이고, 승률·평균 점수·항목별 점수 변화를 그래프로 봅니다. 끝내지 못한 토론은 이어서 할 수 있습니다. |
 | **Claude Desktop에서도** | MCP 서버로 연결하면 대화만으로 토론을 진행하고 판정받을 수 있습니다. |
 
 ## 사용 방법
@@ -93,7 +94,12 @@ uv run --env-file .env streamlit run app.py
    GEMINI_MODEL = "gemini-3.5-flash-lite"
    ```
 
-공개 앱은 접속한 누구나 내 키로 Gemini를 호출합니다(한 판에 약 9회). 비공개로 두고 볼 사람의 이메일만 허용하거나, 키에 사용량 상한을 걸어 두세요. 토론 기록은 서버 디스크에 저장되므로 앱이 다시 시작되면 사라집니다.
+공개 앱은 접속한 누구나 내 키로 Gemini를 호출합니다(한 판에 약 9회). 비공개로 두고 볼 사람의 이메일만 허용하거나, 키에 사용량 상한을 걸어 두세요.
+
+**기록 영구 저장과 로그인 (선택):** 설정 예시는 [`.streamlit/secrets.toml.example`](.streamlit/secrets.toml.example)에 있습니다.
+
+- `DATABASE_URL`: Supabase 등 Postgres 연결 주소. 넣으면 토론 기록이 DB에 저장되고(표는 처음 실행 때 자동 생성), 빼면 서버의 `runs/` 파일에 저장되어 앱이 다시 시작될 때 사라집니다.
+- `[auth]`: Google OAuth 클라이언트 정보. 넣으면 Google 로그인이 켜지고 기록이 계정별로 모입니다. 빼면 로그인 없이 한 사람용(로컬) 기록으로 동작합니다. Google Cloud 콘솔에서 승인된 리디렉션 URI로 `https://<앱 주소>/oauth2callback`을 등록해야 합니다.
 
 ## Claude Desktop에서 토론하기 (MCP)
 
@@ -163,7 +169,8 @@ uv run --env-file .env python scripts/ab_compare.py --runs 5 --topic 1
 - **화면:** Streamlit
 - **AI:** Google Gemini (토론자와 사회자 모두 같은 모델)
 - **연동:** MCP 서버 (Claude Desktop), 판정 Skill
-- **저장:** 토론마다 JSON 파일 하나 (`runs/debates/`)
+- **저장:** 토론마다 JSON 스냅샷 하나. `DATABASE_URL`이 있으면 Postgres(`debates`, `debate_events` 표), 없으면 `runs/debates/` 파일
+- **로그인:** Streamlit `st.login` (Google OIDC)
 - **안전장치:** Claude Code Hook(`.claude/settings.json`)이 커밋 직전 변경을 검사해 Google API 키가 있으면 커밋을 막습니다.
 
 ```
@@ -178,5 +185,4 @@ tests/                  테스트 (uv run pytest, 실제 API 호출 없음)
 ## 앞으로
 
 - 주제 추가
-- 내 토론 기록과 점수 변화 모아 보기
 - 3D 그래픽 기반의 게임형 토론장

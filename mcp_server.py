@@ -13,7 +13,7 @@ from mcp.server.mcpserver import MCPServer
 from solo_debate.contracts import NodeResult, SetupRequest
 from solo_debate.llm import GeminiAdapter, LLMError
 from solo_debate.nodes.n03_resolve_next_turn import resolve_next_turn
-from solo_debate.store import DebateStore, load_topics
+from solo_debate.store import load_topics, make_store
 from solo_debate.workflows.t01_setup import setup_debate
 from solo_debate.workflows.t02_turn_cycle import run_agent_turn as t02_agent, submit_interjection, submit_user_turn
 from solo_debate.workflows.t03_judging import judge
@@ -22,7 +22,7 @@ mcp = MCPServer("debate-arena", instructions=(
     "3:3 팀 토론 엔진. create_debate로 판을 만들고, next_turn.kind가 agent_turn이면 run_agent_turn, "
     "user_turn이면 사용자 발언을 submit_speech로 보낸다. judge_ready가 되면 judge_debate를 부른다."))
 
-store = DebateStore()
+store = make_store()
 _llm = None  # tests swap in a FakeAdapter
 
 

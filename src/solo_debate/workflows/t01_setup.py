@@ -47,6 +47,7 @@ def setup_debate(req: SetupRequest, *, store: DebateStore, now: datetime,
         order=order_for(setup.team_size),
         user_turn_seconds=setup.user_turn_seconds,
         interject_limit=setup.interject_limit,
+        owner=setup.owner,
     )
     try:
         store.create(session)

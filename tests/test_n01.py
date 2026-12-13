@@ -46,3 +46,6 @@ def test_all_preset_topics_playable_with_cards():
     for t in TOPICS:
         assert validate_setup(SetupRequest(topic_id=t["topic_id"]), TOPICS).status == "success"
         assert t["evidence"]["PRO"] and t["evidence"]["CON"]
+        for side in ("PRO", "CON"):  # a failed AI call can always fall back to a prepared speech
+            for stage in ("constructive", "rebuttal", "rerebuttal", "closing"):
+                assert 0 < len(t["fallback"][side][stage]) <= 500

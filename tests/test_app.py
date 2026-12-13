@@ -27,7 +27,7 @@ def app(store, replies):
 def test_play_one_debate_as_pro1(store):
     at = app(store, [SPEECH] * 6 + [JUDGED])
     at.run()
-    at.button[0].click().run()  # 토론 시작 (topic 1, PRO, seat 1); AI turns then run until my turn
+    next(b for b in at.button if b.label == "토론 시작").click().run()  # 토론 시작 (topic 1, PRO, seat 1); AI turns then run until my turn
     spoken = []
     for _ in range(5):  # PRO-1 (me) speaks twice
         if at.header:
@@ -131,7 +131,7 @@ def test_settings_reach_the_debate(store):
     sliders = {s.label: s for s in at.slider}
     assert sliders["내 발언 제한 시간 (초)"].value == 240  # preset fills the sliders
     sliders["끼어들기 횟수"].set_value(0).run()
-    at.button[0].click().run()
+    next(b for b in at.button if b.label == "토론 시작").click().run()
     assert not at.exception and not at.error
     s = store.load(at.session_state["debate_id"])
     assert (s.team_size, s.user_seat_id, s.user_turn_seconds, s.interject_limit) == (4, "PRO-4", 240, 0)
@@ -152,3 +152,27 @@ def test_interjection_form_closes_after_its_time(store, now):
     at.run()
     assert not at.exception and not at.session_state["interjecting"]
     assert not [e for e in store.load(did).transcript if e.stage == "interjection"]  # debate moved on without it
+
+
+def test_history_page_lists_my_judged_debates(store, now):
+    from test_history import judged
+
+    judged(store, now, side="PRO", winner="PRO", pro=18, con=14, minutes=1)
+    judged(store, now, side="CON", winner="PRO", pro=17, con=15, minutes=2)
+    at = app(store, [])
+    at.session_state["owner"] = "me@x.com"
+    at.run()
+    next(b for b in at.button if b.label == "내 기록 보기").click().run()
+    assert not at.exception
+    assert at.header[0].value == "내 기록"
+    metrics = {m.label: m.value for m in at.metric}
+    assert metrics["판정 완료"] == "2판" and metrics["승률"] == "50%"
+    assert len(at.dataframe) == 1
+
+
+def test_owner_is_saved_on_new_debate(store):
+    at = app(store, [SPEECH] * 3)
+    at.session_state["owner"] = "me@x.com"
+    at.run()
+    next(b for b in at.button if b.label == "토론 시작").click().run()
+    assert store.load(at.session_state["debate_id"]).owner == "me@x.com"

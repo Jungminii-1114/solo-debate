@@ -15,6 +15,8 @@ attrs==26.1.0
     # via
     #   jsonschema
     #   referencing
+authlib==1.9.11
+    # via solo-debate
 certifi==2026.11.20
     # via requests
 cffi==2.1.1 ; platform_python_implementation != 'PyPy'
@@ -27,7 +29,9 @@ click==8.5.1
     #   uvicorn
 cryptography==51.0.1
     # via
+    #   authlib
     #   google-auth
+    #   joserfc
     #   pyjwt
 distro==1.9.0
     # via google-genai
@@ -58,6 +62,8 @@ jinja2==3.1.6
     # via
     #   altair
     #   pydeck
+joserfc==1.8.0
+    # via authlib
 jsonschema==4.26.0
     # via
     #   altair
@@ -94,6 +100,10 @@ pillow==13.0.0
     # via streamlit
 protobuf==7.37.0
     # via streamlit
+psycopg==3.3.10
+    # via solo-debate
+psycopg-binary==3.3.10 ; implementation_name != 'pypy'
+    # via psycopg
 pyarrow==26.0.1
     # via streamlit
 pyasn1==0.6.5
@@ -161,6 +171,7 @@ typing-extensions==4.16.0
     #   mcp
     #   mcp-types
     #   opentelemetry-api
+    #   psycopg
     #   pydantic
     #   pydantic-core
     #   referencing
@@ -174,6 +185,7 @@ typing-inspection==0.4.5
 tzdata==2026.6
     # via
     #   pandas
+    #   psycopg
     #   python-dateutil
 urllib3==2.8.0
     # via requests
