@@ -14,5 +14,6 @@ DATA_DIR = PACKAGE_DIR / "data"
 
 
 def runs_dir() -> Path:
-    return Path(os.environ.get("RUNS_DIR", "runs"))
+    # Absolute default: Claude Desktop starts the MCP server with an unrelated cwd.
+    return Path(os.environ.get("RUNS_DIR", PACKAGE_DIR.parent.parent / "runs"))
 SKILL_PATH = PACKAGE_DIR.parent.parent / "skills" / "debate-judge" / "SKILL.md"

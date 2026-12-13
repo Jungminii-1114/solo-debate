@@ -5,6 +5,7 @@ description = "Solo 3v3 AI team debate: MCP engine, multi-agent personas, judgin
 requires-python = ">=3.11"
 dependencies = [
     "google-genai>=3.9.0",
+    "mcp>=1.2",
     "pydantic>=2.7",
 ]
 
@@ -20,3 +21,4 @@ packages = ["src/solo_debate"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
