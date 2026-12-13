@@ -98,6 +98,23 @@ button[kind="primary"], button[kind="primaryFormSubmit"], button[data-testid="st
 }
 
 /* debate header */
+.prep-brief { color: var(--ink); line-height: 1.65; font-size: .94rem; }
+.prep-motion { margin-bottom: 1rem; padding: .85rem 1rem; border-radius: 14px; font-weight: 900;
+  background: linear-gradient(100deg, rgba(255,61,127,.2), rgba(46,230,255,.12)); }
+.prep-section { margin-bottom: 1rem; }
+.prep-label { display: block; font-weight: 900; margin-bottom: .35rem; color: var(--gold); }
+.prep-sides { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; margin-bottom: 1rem; }
+.prep-side { background: var(--glass); border: 1px solid var(--line); border-radius: 14px; padding: .65rem .8rem; }
+.prep-side.pro .prep-label { color: var(--pro); }
+.prep-side.con .prep-label { color: var(--con); }
+.prep-brief ul { margin: 0; padding-left: 1.2rem; }
+.prep-brief li + li { margin-top: .4rem; }
+.prep-source { color: var(--muted); font-size: .8rem; }
+.prep-brief a { color: var(--con); }
+.prep-cite { margin-left: .35rem; white-space: nowrap; font-size: .78rem; }
+.prep-references { margin: .4rem 0 0; padding-left: 1.4rem; overflow-wrap: anywhere; }
+@media (max-width: 650px) { .prep-sides { grid-template-columns: 1fr; } }
+
 .stage { position:relative; border-radius:22px; padding:1.3rem 1.4rem; margin-bottom:1rem; background: linear-gradient(135deg, rgba(255,61,127,.16), rgba(122,92,255,.14) 50%, rgba(46,230,255,.16)); border:1px solid var(--line); overflow:hidden; }
 .stage .live { display:inline-flex; align-items:center; gap:.4rem; font-size:.75rem; font-weight:900; color:#fff; background:#ff2d55; padding:.2rem .6rem; border-radius:6px; letter-spacing:.15em; }
 .stage .live::before { content:""; width:8px; height:8px; border-radius:50%; background:#fff; animation: blink 1s infinite; }
@@ -213,6 +230,34 @@ def stage_banner(motion: str, roster) -> None:
 def _lines(text: str) -> str:
     # One-line HTML: a blank line would end Streamlit's HTML block and let markdown parse the speech.
     return "<br>".join(escape(line) for line in text.strip().splitlines() if line.strip())
+
+
+def preparation(topic: dict) -> None:
+    brief = topic["brief"]
+    sources = {ref["id"]: ref for ref in brief.get("sources", []) if ref["url"].startswith("https://")}
+
+    def source_link(ref: dict, *, compact: bool = False) -> str:
+        title = f"{ref['kind']} · {ref['publisher']} · {ref['title']}"
+        label = f"[{ref['id']}]" if compact else title
+        return (f'<a href="{escape(ref["url"])}" title="{escape(title)}" target="_blank" '
+                f'rel="noopener noreferrer">{escape(label)}</a>')
+
+    sides = []
+    for side, label in (("PRO", "찬성에서 볼 점"), ("CON", "반대에서 볼 점")):
+        cards = []
+        for card in topic["evidence"][side][:2]:
+            ref = sources.get(card.get("source_id"))
+            cite = f'<span class="prep-cite">{source_link(ref, compact=True)}</span>' if ref else ""
+            cards.append(f"<li><strong>{escape(card['title'])}</strong><br>{_lines(card['body'])}{cite}</li>")
+        sides.append(f'<div class="prep-side {TEAM[side]}"><span class="prep-label">{label}</span><ul>{"".join(cards)}</ul></div>')
+    questions = "".join(f"<li>{escape(q)}</li>" for q in brief["questions"])
+    references = "".join(f"<li>{source_link(ref)}</li>" for ref in sources.values())
+    source_list = f'<ol class="prep-references">{references}</ol>' if references else ""
+    html(f'<article class="prep-brief"><div class="prep-motion">{_lines(topic["motion"])}</div>'
+         f'<div class="prep-section"><span class="prep-label">배경</span>{_lines(brief["background"])}</div>'
+         f'<div class="prep-sides">{"".join(sides)}</div>'
+         f'<div class="prep-section"><span class="prep-label">토론 전 생각해 볼 질문</span><ul>{questions}</ul></div>'
+         f'<div class="prep-source">{escape(brief["source"])}{source_list}</div></article>')
 
 
 def memo_card(author: str, kind: str, text: str) -> None:

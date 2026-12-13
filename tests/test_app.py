@@ -5,6 +5,7 @@ from streamlit.testing.v1 import AppTest
 from solo_debate.contracts import SetupRequest
 from solo_debate.llm import FakeAdapter
 from solo_debate.nodes.n11_validate_judgment import FEEDBACK
+from solo_debate.store import load_topics
 from solo_debate.workflows import t02_turn_cycle as t02
 from solo_debate.workflows.t01_setup import setup_debate
 from test_n12_to_n15 import PAYLOAD
@@ -82,3 +83,12 @@ def test_team_memo_panel_shows_own_team_and_saves_user_note(store, now):
     assert saved.seat == "PRO-2" and saved.kind == "opponent_summary"
     assert saved.memo in " ".join(m.value for m in at.markdown)
     assert at.text_area(key=f"{form}_text").value == ""
+
+
+def test_preparation_opens_before_starting_without_llm_call(store):
+    at = app(store, []).run()
+    at.radio[0].set_value(next(t for t in load_topics() if t["topic_id"] == 2)).run()
+    next(b for b in at.button if b.label == "준비 자료 보기").click().run()
+    assert not at.exception
+    assert "창구 축소와 무인화" in " ".join(m.value for m in at.markdown)
+    assert "debate_id" not in at.session_state and at.session_state["llm"].calls == []

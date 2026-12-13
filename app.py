@@ -48,6 +48,11 @@ def fail(r) -> None:
     st.stop()
 
 
+@st.dialog("토론 준비 자료", width="large")
+def show_preparation(topic: dict) -> None:
+    ui.preparation(topic)
+
+
 def landing() -> None:
     topics = load_topics()
     playable = [t for t in topics if t["playable"]]
@@ -55,12 +60,15 @@ def landing() -> None:
     topic = st.radio("주제", playable, format_func=lambda t: t["motion"])
     side = st.radio("내 팀", ["PRO", "CON"], format_func={"PRO": "찬성", "CON": "반대"}.get, horizontal=True)
     seat = st.radio("내 자리", [1, 2, 3], format_func=lambda n: f"{n}번 토론자", horizontal=True)
-    if st.button("토론 시작", type="primary"):
+    actions = st.columns(2)
+    if actions[0].button("토론 시작", type="primary"):
         r = setup_debate(SetupRequest(topic_id=topic["topic_id"], user_side=side, user_seat=seat), store=store(), now=now())
         if r.status == "error":
             fail(r)
         st.session_state["debate_id"] = r.data.debate_id
         st.rerun()
+    if actions[1].button("준비 자료 보기", icon=":material/article:"):
+        show_preparation(topic)
 
 
 def speaker(session, seat: str) -> str:
