@@ -45,12 +45,15 @@ def setup_debate(req: SetupRequest, *, store: DebateStore, now: datetime,
         mode=setup.mode,
         roster=r2.data,
         order=order_for(setup.team_size),
+        user_turn_seconds=setup.user_turn_seconds,
+        interject_limit=setup.interject_limit,
     )
     try:
         store.create(session)
         store.append_event(session.debate_id, "debate_created", topic_id=setup.topic_id,
                            team_size=setup.team_size, user_side=setup.user_side,
-                           user_seat_id=setup.user_seat_id, mode=setup.mode, seed=r2.data.seed)
+                           user_seat_id=setup.user_seat_id, mode=setup.mode, seed=r2.data.seed,
+                           user_turn_seconds=setup.user_turn_seconds, interject_limit=setup.interject_limit)
     except StoreError as e:
         diags["create_session"] = StepDiagnostic(status="failed", error_code=e.code, retryable=True)
         return NodeResult(status="error", diagnostics=diags)

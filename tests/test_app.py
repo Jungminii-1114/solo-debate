@@ -115,3 +115,21 @@ def test_gemini_draw_reuses_the_preview_in_the_debate(store, monkeypatch):
     assert session.motion == draft["motion"]
     assert session.topic_snapshot["brief"]["sources"] == pack["brief"]["sources"]
     assert pack["evidence"]["PRO"][0]["body"] in at.session_state["llm"].calls[-1]["user"]
+
+
+def test_settings_reach_the_debate(store):
+    at = app(store, [SPEECH] * 12)
+    at.run()
+    radio = {r.label: r for r in at.radio}
+    radio["인원"].set_value(4).run()
+    radio = {r.label: r for r in at.radio}
+    radio["내 자리"].set_value(4)
+    radio["난이도"].set_value("입문").run()
+    sliders = {s.label: s for s in at.slider}
+    assert sliders["내 발언 제한 시간 (초)"].value == 240  # preset fills the sliders
+    sliders["끼어들기 횟수"].set_value(0).run()
+    at.button[0].click().run()
+    assert not at.exception and not at.error
+    s = store.load(at.session_state["debate_id"])
+    assert (s.team_size, s.user_seat_id, s.user_turn_seconds, s.interject_limit) == (4, "PRO-4", 240, 0)
+    assert at.session_state["pace_mode"] == "느리게"

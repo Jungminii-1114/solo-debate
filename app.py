@@ -11,7 +11,8 @@ from datetime import datetime, timedelta, timezone
 import streamlit as st
 
 import ui
-from solo_debate.config import GENERATED_TOPIC_ID, INTERJECT_MAX_CHARS, USER_TURN_GRACE_SECONDS
+from solo_debate.config import (GENERATED_TOPIC_ID, INTERJECT_LIMIT_RANGE, INTERJECT_MAX_CHARS, USER_TURN_GRACE_SECONDS,
+                                USER_TURN_SECONDS_RANGE)
 from solo_debate.contracts import TEAM_MEMO_LABELS, DebateSession, SetupRequest
 from solo_debate.llm import GeminiAdapter, LLMError
 from solo_debate.nodes.n03_resolve_next_turn import resolve_next_turn
@@ -81,6 +82,28 @@ def draw_topic(playable: list[dict]) -> dict | None:
     return topic
 
 
+PRESETS = {  # seconds per user turn, interjections per debate, reading pace
+    "입문": {"seconds": 240, "interjects": 3, "pace": "느리게"},
+    "표준": {"seconds": 120, "interjects": 2, "pace": "보통"},
+    "실전": {"seconds": 60, "interjects": 1, "pace": "빠르게"},
+}
+PACE = {"느리게": 1.6, "보통": 1.0, "빠르게": 0.5, "직접 넘기기": None}  # multiplier on the reading pause
+
+
+def debate_settings() -> dict:
+    with st.expander("토론 설정", icon=":material/tune:"):
+        name = st.radio("난이도", list(PRESETS), index=1, horizontal=True,
+                        help="고르면 아래 값이 바뀝니다. 아래에서 직접 다시 조절할 수 있습니다.")
+        p = PRESETS[name]
+        lo, hi = USER_TURN_SECONDS_RANGE
+        seconds = st.slider("내 발언 제한 시간 (초)", lo, hi, p["seconds"], step=30)
+        lo, hi = INTERJECT_LIMIT_RANGE
+        interjects = st.slider("끼어들기 횟수", lo, hi, p["interjects"])
+        pace = st.radio("AI 발언 사이 읽는 시간", list(PACE), index=list(PACE).index(p["pace"]), horizontal=True,
+                        help="직접 넘기기: 버튼을 눌러야 다음 AI가 말합니다.")
+    return {"seconds": seconds, "interjects": interjects, "pace": pace}
+
+
 def landing() -> None:
     topics = load_topics()
     playable = [t for t in topics if t["playable"]]
@@ -91,11 +114,15 @@ def landing() -> None:
         if mode == "직접 선택" else draw_topic(playable)
     )
     side = st.radio("내 팀", ["PRO", "CON"], format_func={"PRO": "찬성", "CON": "반대"}.get, horizontal=True)
-    seat = st.radio("내 자리", [1, 2, 3], format_func=lambda n: f"{n}번 토론자", horizontal=True)
+    size = st.radio("인원", [3, 4], format_func=lambda n: f"{n}:{n}", horizontal=True)
+    seat = st.radio("내 자리", list(range(1, size + 1)), format_func=lambda n: f"{n}번 토론자", horizontal=True)
+    rules = debate_settings()
     actions = st.columns(2)
     if actions[0].button("토론 시작", type="primary", disabled=topic is None) and topic is not None:
         generated = topic["topic_id"] == GENERATED_TOPIC_ID
-        request = SetupRequest(topic_id=topic["topic_id"], user_side=side, user_seat=seat)
+        request = SetupRequest(topic_id=topic["topic_id"], team_size=size, user_side=side, user_seat=seat,
+                               user_turn_seconds=rules["seconds"], interject_limit=rules["interjects"])
+        st.session_state["pace_mode"] = rules["pace"]
         r = setup_debate(request, store=store(), now=now(), topics=[topic] if generated else None)
         if r.status == "error":
             fail(r)
@@ -221,13 +248,17 @@ def debate(debate_id: str) -> None:
         show_judgment(session)
 
 
-def pace_seconds(session) -> float:
-    """Reading time before the next AI speech: about 30 chars/s, 5-15 s."""
+def pace_seconds(session) -> float | None:
+    """Reading time before the next AI speech: about 30 chars/s, 5-15 s, scaled by the chosen pace.
+    None means the player advances by hand."""
     if "pace_s" in st.session_state:  # tests set 0
         return st.session_state["pace_s"]
+    factor = PACE.get(st.session_state.get("pace_mode", "보통"), 1.0)
+    if factor is None:
+        return None
     if not session.transcript:
         return 0
-    return min(15.0, max(5.0, session.transcript[-1].final_char_count / 30))
+    return factor * min(15.0, max(5.0, session.transcript[-1].final_char_count / 30))
 
 
 def agent_turn(debate_id: str, session, nt) -> None:
@@ -238,7 +269,7 @@ def agent_turn(debate_id: str, session, nt) -> None:
 
     if st.session_state.get("interjecting") and can_cut_in:
         with st.form("interject", clear_on_submit=True):
-            text = st.text_area(f"끼어들기 (200자 이하, 이번 판 남은 횟수 {left}회)", max_chars=INTERJECT_MAX_CHARS)
+            text = st.text_area(f"끼어들기 ({INTERJECT_MAX_CHARS}자 이하, 이번 판 남은 횟수 {left}회)", max_chars=INTERJECT_MAX_CHARS)
             c1, c2 = st.columns(2)
             sent = c1.form_submit_button("끼어들기 제출", type="primary")
             cancel = c2.form_submit_button("취소")
@@ -253,10 +284,13 @@ def agent_turn(debate_id: str, session, nt) -> None:
     st.session_state["interjecting"] = False
 
     c1, c2 = st.columns(2)
-    skip = c1.button(f"바로 다음: {nxt}")
+    manual = pace_seconds(session) is None
+    skip = c1.button(f"{'다음 발언' if manual else '바로 다음'}: {nxt}", type="primary" if manual else "secondary")
     if can_cut_in and c2.button(f"끼어들기 (남은 {left}회)", type="primary"):
         st.session_state["interjecting"] = True
         st.rerun()
+    if not skip and manual:
+        return  # waits for the button
     if not skip:
         wait = pace_seconds(session)
         bar = st.progress(0.0, text=f"곧 다음 발언: {nxt}")

@@ -10,6 +10,8 @@ from typing import Generic, Literal, TypeVar
 
 from pydantic import BaseModel, Field
 
+from .config import INTERJECT_LIMIT, USER_TURN_SECONDS
+
 T = TypeVar("T")
 
 Team = Literal["PRO", "CON"]
@@ -68,6 +70,8 @@ class SetupRequest(BaseModel):
     user_side: str = "PRO"
     user_seat: int | None = 1
     seed: int | None = None
+    user_turn_seconds: int = USER_TURN_SECONDS
+    interject_limit: int = INTERJECT_LIMIT
 
 
 class ValidatedSetup(BaseModel):
@@ -80,6 +84,8 @@ class ValidatedSetup(BaseModel):
     user_seat_id: str | None
     mode: Mode
     seed: int | None
+    user_turn_seconds: int = USER_TURN_SECONDS
+    interject_limit: int = INTERJECT_LIMIT
 
 
 class SeatAssignment(BaseModel):
@@ -163,6 +169,9 @@ class DebateSession(BaseModel):
     transcript: list[TranscriptEntry] = Field(default_factory=list)
     team_memos: dict[Team, list[TeamMemo]] = Field(default_factory=lambda: {"PRO": [], "CON": []})
     turn_started_at: datetime | None = None
+    # Defaults keep snapshots saved before per-debate settings loadable.
+    user_turn_seconds: int = USER_TURN_SECONDS
+    interject_limit: int = INTERJECT_LIMIT
     judgment: dict | None = None  # Judgment.model_dump(mode="json"), set by T-03
 
 

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from ..config import USER_TURN_SECONDS
 from ..contracts import DebateSession, NextTurn, NodeResult, StepDiagnostic
 
 
@@ -36,7 +35,7 @@ def resolve_next_turn(session: DebateSession, now: datetime) -> NodeResult[NextT
 
     if session.turn_started_at is None:
         return NodeResult.fail("classify_slot", "STATE_CORRUPT", reason="user turn without start time")
-    deadline = session.turn_started_at + timedelta(seconds=USER_TURN_SECONDS)
+    deadline = session.turn_started_at + timedelta(seconds=session.user_turn_seconds)
     left = max(0, int((deadline - now).total_seconds()))
     return NodeResult(status="success", diagnostics=ok, data=NextTurn(
         kind="user_turn", slot=slot, deadline_at=deadline, seconds_left=left, remaining_slots=remaining))

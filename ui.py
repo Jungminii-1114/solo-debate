@@ -207,8 +207,8 @@ def hero(coming_soon: list[str]) -> None:
     html(f"""<div class="hero"><div class="kicker">SOLO · DEBATE · ARENA</div>
 <h1 class="logo">솔로 토론 아레나</h1>
 <p>친구가 없어도 3:3 팀 토론. 나머지 5명과 사회자는 AI입니다.</p>
-<div class="chips"><span class="chip">⚔️ <b>3:3</b> 팀 토론</span><span class="chip">🤖 AI <b>6</b>명</span>
-<span class="chip">⏱️ <b>120</b>초 · <b>500</b>자</span><span class="chip">⚡ 끼어들기 <b>2</b>회</span></div></div>
+<div class="chips"><span class="chip">⚔️ <b>3:3 · 4:4</b> 팀 토론</span><span class="chip">🤖 나 빼고 <b>모두 AI</b></span>
+<span class="chip">⏱️ 시간·속도 <b>조절</b> · <b>500</b>자</span><span class="chip">⚡ 끼어들기 <b>0~3</b>회</span></div></div>
 <div class="soon">{soon}</div>""")
 
 

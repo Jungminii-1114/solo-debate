@@ -32,3 +32,10 @@ def test_side_and_size():
     assert r.status == "error" and r.data is None and r.error_code == "INVALID_SIDE"
     r = validate_setup(SetupRequest(topic_id=1, team_size=5, user_side="X"), TOPICS)
     assert r.error_code == "INVALID_TEAM_SIZE" and r.diagnostics["check_team"].count == 2
+
+
+def test_rule_ranges():
+    ok = validate_setup(SetupRequest(topic_id=1, user_turn_seconds=300, interject_limit=0), TOPICS)
+    assert ok.status == "success" and ok.data.user_turn_seconds == 300 and ok.data.interject_limit == 0
+    assert validate_setup(SetupRequest(topic_id=1, user_turn_seconds=10), TOPICS).error_code == "INVALID_TURN_SECONDS"
+    assert validate_setup(SetupRequest(topic_id=1, interject_limit=4), TOPICS).error_code == "INVALID_INTERJECT_LIMIT"

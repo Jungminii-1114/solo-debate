@@ -10,6 +10,9 @@ USER_TURN_SECONDS = 120
 USER_TURN_GRACE_SECONDS = 5
 INTERJECT_MAX_CHARS = 200
 INTERJECT_LIMIT = 2  # per debate
+# Per-debate ranges the player may choose (N-01 validates).
+USER_TURN_SECONDS_RANGE = (30, 600)
+INTERJECT_LIMIT_RANGE = (0, 3)
 GENERATED_TOPIC_ID = 0  # resolved from its owning session, outside the preset catalog
 
 PACKAGE_DIR = Path(__file__).resolve().parent

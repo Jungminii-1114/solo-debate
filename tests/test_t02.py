@@ -1,3 +1,4 @@
+import json
 from datetime import timedelta
 
 import pytest
@@ -142,3 +143,24 @@ def test_interjection_window_and_limits(store, now):
     assert t02.submit_interjection(did, "두 번째", store=store, now=now).status == "success"
     t02.run_agent_turn(did, llm=llm, store=store, now=now)  # CON-1 closing, next PRO-1 closing (AI)
     assert t02.submit_interjection(did, "세 번째", store=store, now=now).error_code == "INTERJECT_LIMIT"
+
+
+def test_custom_turn_seconds_and_interject_limit(store, now):
+    did = new(store, now, user_seat=2, user_turn_seconds=60, interject_limit=0)
+    llm = FakeAdapter([REPLY] * 6)
+    for _ in range(3):  # opening, PRO-1, CON-1 -> my turn
+        r = t02.run_agent_turn(did, llm=llm, store=store, now=now)
+    assert r.data.next_turn.kind == "user_turn" and r.data.next_turn.seconds_left == 60
+    t02.submit_user_turn(did, "PRO-2", "제 반론입니다.", llm=llm, store=store, now=now)
+    t02.run_agent_turn(did, llm=llm, store=store, now=now)  # CON-2: window would be open with the default limit
+    assert t02.submit_interjection(did, "잠깐", store=store, now=now).error_code == "INTERJECT_LIMIT"
+
+
+def test_old_snapshot_without_settings_loads(store, now):
+    did = new(store, now)
+    path = store.root / f"{did}.json"
+    data = json.loads(path.read_text())
+    del data["user_turn_seconds"], data["interject_limit"]
+    path.write_text(json.dumps(data))
+    s = store.load(did)
+    assert s.user_turn_seconds == 120 and s.interject_limit == 2

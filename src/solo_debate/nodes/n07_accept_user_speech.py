@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from ..config import INTERJECT_LIMIT, INTERJECT_MAX_CHARS, SPEECH_MAX_CHARS, USER_TURN_GRACE_SECONDS
+from ..config import INTERJECT_MAX_CHARS, SPEECH_MAX_CHARS, USER_TURN_GRACE_SECONDS
 from ..contracts import CheckedSpeech, DebateSession, NextTurn, NodeResult, StepDiagnostic, TranscriptEntry
 
 
@@ -38,13 +38,13 @@ def accept_user_speech(next_turn: NextTurn, seat: str, text: str, now: datetime,
 
 
 def interjections_left(session: DebateSession) -> int:
-    return INTERJECT_LIMIT - sum(e.stage == "interjection" for e in session.transcript)
+    return session.interject_limit - sum(e.stage == "interjection" for e in session.transcript)
 
 
 def interjection_open(session: DebateSession, next_turn: NextTurn) -> str | None:
     """None if the user may interject now, else the reason code.
 
-    Window: right after an opposing AI speech, while the next slot is still an AI turn. Max INTERJECT_LIMIT per debate.
+    Window: right after an opposing AI speech, while the next slot is still an AI turn. Max session.interject_limit per debate.
     """
     if not session.user_seat_id:
         return "NO_USER_SEAT"

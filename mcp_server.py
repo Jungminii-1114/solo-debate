@@ -58,9 +58,12 @@ def _next(nt) -> dict:
 
 
 @mcp.tool()
-def create_debate(topic_id: int, team_size: int = 3, user_side: str = "PRO", user_seat: int | None = 1) -> dict:
-    """토론 한 판을 만든다. user_seat=None이면 AI끼리만 진행한다."""
-    r = setup_debate(SetupRequest(topic_id=topic_id, team_size=team_size, user_side=user_side, user_seat=user_seat),
+def create_debate(topic_id: int, team_size: int = 3, user_side: str = "PRO", user_seat: int | None = 1,
+                  user_turn_seconds: int = 120, interject_limit: int = 2) -> dict:
+    """토론 한 판을 만든다. user_seat=None이면 AI끼리만 진행한다.
+    user_turn_seconds(30~600초)는 내 발언 제한 시간, interject_limit(0~3)은 한 판 끼어들기 횟수다."""
+    r = setup_debate(SetupRequest(topic_id=topic_id, team_size=team_size, user_side=user_side, user_seat=user_seat,
+                                  user_turn_seconds=user_turn_seconds, interject_limit=interject_limit),
                      store=store, now=_now())
     if r.status == "error":
         return _fail(r)
