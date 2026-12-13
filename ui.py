@@ -97,6 +97,9 @@ button[kind="primary"], button[kind="primaryFormSubmit"], button[data-testid="st
   .st-key-team_memo_launcher { top: auto; bottom: max(1rem, env(safe-area-inset-bottom)); transform: none; }
 }
 
+/* hide Streamlit running-man icons beside Stop */
+[data-testid="stStatusWidgetRunningIcon"],[data-testid="stStatusWidgetRunningManIcon"],[data-testid="stStatusWidgetNewYearsIcon"]{display:none !important}
+
 /* debate header */
 .prep-brief { color: var(--ink); line-height: 1.65; font-size: .94rem; }
 .prep-motion { margin-bottom: 1rem; padding: .85rem 1rem; border-radius: 14px; font-weight: 900;
