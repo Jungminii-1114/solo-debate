@@ -22,6 +22,7 @@ from solo_debate.workflows.t02_turn_cycle import run_agent_turn, submit_interjec
 from solo_debate.workflows.t03_judging import judge
 
 RUBRIC_LABELS = {"logic": "논리", "evidence": "근거", "rebuttal": "반박", "delivery": "전달"}
+FEEDBACK_LABELS = {"strength": "잘한 점", "improvement": "고칠 점", "try_sentence": "다음 토론에서 써 볼 문장"}
 
 
 def now() -> datetime:
@@ -92,7 +93,7 @@ def show_judgment(session) -> None:
     if j.get("user_feedback"):
         st.subheader("나에게 주는 피드백")
         for k, v in j["user_feedback"].items():
-            st.markdown(f"- **{k}**: {v}")
+            st.markdown(f"- **{FEEDBACK_LABELS.get(k, k)}**: {v}")
     if st.button("새 토론"):
         del st.session_state["debate_id"]
         st.rerun()
